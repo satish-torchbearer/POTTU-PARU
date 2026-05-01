@@ -1,141 +1,339 @@
-import React, { useState } from 'react';
-import { Outlet, NavLink, useNavigate } from 'react-router-dom';
-import useAuth from '../../hooks/useAuth';
+import { Outlet, NavLink, useNavigate } from 'react-router-dom'
+import { auth } from '../../firebase/config'
+import { signOut } from 'firebase/auth'
+import ThemeToggle from '../../components/shared/ThemeToggle'
+import PanelErrorBoundary from '../../components/shared/PanelErrorBoundary'
 
-const NAV_SECTIONS = [
+const navSections = [
   {
-    title: 'OVERVIEW',
-    items: [{ name: 'Dashboard', path: '/admin/dashboard', icon: '📊' }]
-  },
-  {
-    title: 'PLATFORM',
+    label: 'OVERVIEW',
     items: [
-      { name: 'Restaurants', path: '/admin/restaurants', icon: '🏪' },
-      { name: 'Users', path: '/admin/users', icon: '👥' },
-      { name: 'Agents', path: '/admin/agents', icon: '🛵' },
-      { name: 'Orders & Disputes', path: '/admin/orders', icon: '📦' }
+      { path: '/admin/dashboard', icon: '📊', label: 'Dashboard' }
     ]
   },
   {
-    title: 'FINANCE',
+    label: 'PLATFORM',
     items: [
-      { name: 'Commissions', path: '/admin/commissions', icon: '💰' },
-      { name: 'Promo Codes', path: '/admin/promos', icon: '🎟️' }
+      { path: '/admin/restaurants', icon: '🍽️', label: 'Restaurants' },
+      { path: '/admin/dining', icon: '🪑', label: 'Dining Reservations' },
+      { path: '/admin/banners', icon: '🖼️', label: 'Banner Management' },
+      { path: '/admin/offers-approval', icon: '✅', label: 'Offer Approvals' },
+      { path: '/admin/subscriptions', icon: '💰', label: 'Subscriptions' },
+      { path: '/admin/users', icon: '👥', label: 'Users' },
+      { path: '/admin/delivery', icon: '🚴', label: 'Delivery Management' },
+      { path: '/admin/orders', icon: '📦', label: 'Orders & Disputes' },
     ]
   },
   {
-    title: 'LOYALTY',
-    items: [{ name: 'Coins Economy', path: '/admin/coins', icon: '🪙' }]
+    label: 'ENGAGEMENT',
+    items: [
+      { path: '/admin/notifications', icon: '🔔', label: 'Notifications' },
+      { path: '/admin/promos', icon: '🎁', label: 'Offers & Promos' },
+      { path: '/admin/support', icon: '🎧', label: 'Partner Chats' },
+      { path: '/admin/support-requests', icon: '📥', label: 'Support Requests' },
+      { path: '/admin/ai-assistant', icon: '🤖', label: 'AI Assistant' },
+    ]
   },
   {
-    title: 'TRUST',
-    items: [{ name: 'Carbon Badges', path: '/admin/carbon', icon: '🌱' }]
+    label: 'FINANCE',
+    items: [
+      { path: '/admin/commissions', icon: '💰', label: 'Commissions' },
+      { path: '/admin/coins', icon: '🪙', label: 'Coins Economy' },
+    ]
+  },
+  {
+    label: 'TRUST',
+    items: [
+      { path: '/admin/carbon', icon: '🌿', label: 'Carbon Badges' },
+    ]
+  },
+  {
+    label: 'CAREERS',
+    items: [
+      { path: '/admin/careers/jobs', icon: '📁', label: 'Job Openings' },
+      { path: '/admin/careers/applications', icon: '📝', label: 'Applications' },
+    ]
   }
-];
+]
 
-const AdminLayout = () => {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+export default function AdminLayout() {
+  const navigate = useNavigate()
+  const user = auth.currentUser
 
   const handleLogout = async () => {
-    await logout();
-    navigate('/login');
-  };
+    await signOut(auth)
+    navigate('/login')
+  }
 
-  const SidebarContent = () => (
-    <div className="flex flex-col h-full bg-[#1A1208] text-white">
-      {/* Logo */}
-      <div className="h-16 flex items-center px-6 border-b border-gray-800">
-        <span className="text-xl font-extrabold text-white tracking-tight flex items-center gap-2">
-          Pottu Paru <span className="bg-[#E8640C] text-xs px-2 py-0.5 rounded text-white font-bold">P²</span>
-        </span>
-      </div>
+  return (
+    <div style={{ display: 'flex', minHeight: '100vh' }}>
 
-      {/* Nav Links */}
-      <div className="flex-1 overflow-y-auto py-6 px-4 space-y-8 custom-scrollbar">
-        {NAV_SECTIONS.map((section, idx) => (
-          <div key={idx}>
-            <div className="text-[10px] font-bold text-gray-500 tracking-widest mb-3 px-3">
-              {section.title}
-            </div>
-            <div className="space-y-1">
+      {/* ══════════════════════════════════
+          SIDEBAR — ONE AND ONLY SIDEBAR
+          ══════════════════════════════════ */}
+      <aside style={{
+        position: 'fixed',
+        top: 0,
+        left: 0,
+        width: '280px',
+        height: '100vh',
+        backgroundColor: '#1A1208',
+        overflowY: 'auto',
+        overflowX: 'hidden',
+        zIndex: 50,
+        display: 'flex',
+        flexDirection: 'column',
+        flexShrink: 0
+      }}>
+
+        {/* Logo */}
+        <div style={{
+          padding: '16px 20px',
+          borderBottom: '1px solid rgba(255,255,255,0.08)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '10px'
+        }}>
+          <img
+            src="/official-logo.png"
+            alt="Pottu Paru"
+            style={{
+              width: '40px',
+              height: '40px',
+              objectFit: 'contain',
+              borderRadius: '8px'
+            }}
+            onError={(e) => {
+              e.target.style.display = 'none'
+              e.target.nextSibling.style.display = 'flex'
+            }}
+          />
+          {/* Fallback if image fails */}
+          <div style={{
+            display: 'none',
+            width: '40px',
+            height: '40px',
+            backgroundColor: '#E8640C',
+            borderRadius: '8px',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: '14px',
+            fontWeight: 700,
+            color: 'white',
+            flexShrink: 0
+          }}>P²</div>
+          <div>
+            <div style={{
+              color: 'white',
+              fontWeight: 700,
+              fontSize: '1rem',
+              lineHeight: 1.2
+            }}>Pottu Paru</div>
+            <div style={{
+              color: '#E8640C',
+              fontSize: '0.65rem',
+              fontWeight: 600,
+              letterSpacing: '0.1em',
+              textTransform: 'uppercase'
+            }}>Admin Panel</div>
+          </div>
+        </div>
+
+        {/* Nav sections */}
+        <nav style={{ flex: 1, padding: '12px 0' }}>
+          {navSections.map((section) => (
+            <div key={section.label} style={{ marginBottom: '4px' }}>
+
+              {/* Section label */}
+              <div style={{
+                padding: '8px 20px 4px',
+                fontSize: '0.65rem',
+                fontWeight: 600,
+                color: 'rgba(255,255,255,0.28)',
+                letterSpacing: '0.12em',
+                textTransform: 'uppercase'
+              }}>
+                {section.label}
+              </div>
+
+              {/* Nav items */}
               {section.items.map((item) => (
                 <NavLink
                   key={item.path}
                   to={item.path}
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className={({ isActive }) =>
-                    `flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium transition-colors ${
-                      isActive 
-                        ? 'bg-gray-800/50 text-white border-l-4 border-[#E8640C]' 
-                        : 'text-gray-400 hover:text-white hover:bg-gray-800/30 border-l-4 border-transparent'
-                    }`
-                  }
+                  style={({ isActive }) => ({
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '10px',
+                    padding: '9px 20px',
+                    margin: '1px 8px',
+                    borderRadius: '8px',
+                    textDecoration: 'none',
+                    fontSize: '0.875rem',
+                    fontWeight: isActive ? 600 : 400,
+                    color: isActive ? '#FFFFFF' : 'rgba(255,255,255,0.55)',
+                    backgroundColor: isActive
+                      ? 'rgba(232,100,12,0.18)'
+                      : 'transparent',
+                    borderLeft: isActive
+                      ? '3px solid #E8640C'
+                      : '3px solid transparent',
+                    transition: 'all 0.15s ease'
+                  })}
                 >
-                  <span className="text-lg">{item.icon}</span>
-                  {item.name}
+                  <span style={{ fontSize: '1rem', flexShrink: 0 }}>
+                    {item.icon}
+                  </span>
+                  <span style={{
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis'
+                  }}>
+                    {item.label}
+                  </span>
                 </NavLink>
               ))}
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </nav>
 
-      {/* Bottom Profile */}
-      <div className="p-4 border-t border-gray-800 bg-black/20">
-        <div className="flex items-center gap-3 mb-4">
-          <div className="w-10 h-10 rounded-full bg-[#E8640C] flex items-center justify-center text-white font-bold text-lg">
-            {user?.name?.charAt(0).toUpperCase() || 'A'}
+        {/* Admin user info + logout */}
+        <div style={{
+          padding: '12px 16px',
+          borderTop: '1px solid rgba(255,255,255,0.08)'
+        }}>
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '10px',
+            marginBottom: '10px'
+          }}>
+            <div style={{
+              width: '34px', height: '34px',
+              borderRadius: '50%',
+              backgroundColor: '#E8640C',
+              display: 'flex', alignItems: 'center',
+              justifyContent: 'center',
+              color: 'white', fontWeight: 700,
+              fontSize: '0.875rem',
+              flexShrink: 0
+            }}>
+              {user?.displayName?.charAt(0) || 'A'}
+            </div>
+            <div style={{ overflow: 'hidden' }}>
+              <div style={{
+                color: 'white',
+                fontSize: '0.8rem',
+                fontWeight: 600,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis'
+              }}>
+                {user?.displayName || 'Admin'}
+              </div>
+              <div style={{
+                color: '#E8640C',
+                fontSize: '0.65rem',
+                fontWeight: 600
+              }}>Super Admin</div>
+            </div>
           </div>
-          <div className="overflow-hidden">
-            <div className="font-bold text-sm text-white truncate">{user?.name}</div>
-            <div className="text-xs text-gray-400 truncate">Super Admin</div>
-          </div>
+          <button
+            onClick={handleLogout}
+            style={{
+              width: '100%',
+              padding: '8px',
+              backgroundColor: 'rgba(214,40,40,0.15)',
+              color: '#ff6b6b',
+              border: '1px solid rgba(214,40,40,0.3)',
+              borderRadius: '8px',
+              cursor: 'pointer',
+              fontSize: '0.8rem',
+              fontWeight: 600
+            }}
+          >
+            🚪 Logout
+          </button>
         </div>
-        <button 
-          onClick={handleLogout}
-          className="w-full py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg text-sm font-bold transition-colors"
-        >
-          Logout
-        </button>
-      </div>
-    </div>
-  );
-
-  return (
-    <div className="min-h-screen bg-[#F8F5F0] flex">
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-[260px] fixed inset-y-0 left-0 z-50">
-        <SidebarContent />
       </aside>
 
-      {/* Mobile Header & Hamburger */}
-      <div className="lg:hidden fixed top-0 left-0 right-0 h-16 bg-[#1A1208] text-white z-50 flex items-center justify-between px-4">
-        <div className="font-extrabold text-lg flex items-center gap-2">
-          Pottu Paru <span className="bg-[#E8640C] text-[10px] px-1.5 py-0.5 rounded">ADMIN</span>
-        </div>
-        <button onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} className="text-2xl">
-          {isMobileMenuOpen ? '✕' : '☰'}
-        </button>
+      {/* ══════════════════════════════════
+          MAIN AREA
+          ══════════════════════════════════ */}
+      <div style={{
+        marginLeft: '280px',
+        flex: 1,
+        minHeight: '100vh',
+        backgroundColor: 'var(--bg-primary)',
+        overflowX: 'hidden',
+        display: 'flex',
+        flexDirection: 'column'
+      }}>
+
+        {/* Top header bar */}
+        <header style={{
+          position: 'sticky',
+          top: 0,
+          height: '64px',
+          backgroundColor: 'var(--glass-bg)',
+          backdropFilter: 'blur(8px)',
+          borderBottom: '1px solid var(--border-color)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'flex-end',
+          padding: '0 24px',
+          gap: '16px',
+          zIndex: 30
+        }}>
+          <ThemeToggle />
+          {/* Bell */}
+          <button style={{
+            background: 'none', border: 'none',
+            cursor: 'pointer', fontSize: '1.25rem',
+            color: '#5C5249'
+          }}>🔔</button>
+
+          {/* Admin name */}
+          <div style={{ textAlign: 'right' }}>
+            <div style={{
+              fontSize: '0.875rem',
+              fontWeight: 600,
+              color: 'var(--text-primary)'
+            }}>
+              {user?.displayName || 'Admin'}
+            </div>
+            <div style={{
+              fontSize: '0.7rem',
+              color: '#E8640C',
+              fontWeight: 600
+            }}>Admin Account</div>
+          </div>
+
+          {/* Avatar */}
+          <div style={{
+            width: '36px', height: '36px',
+            borderRadius: '50%',
+            backgroundColor: '#E8640C',
+            display: 'flex', alignItems: 'center',
+            justifyContent: 'center',
+            color: 'white', fontWeight: 700,
+            fontSize: '0.875rem'
+          }}>
+            {user?.displayName?.charAt(0) || 'A'}
+          </div>
+        </header>
+
+        {/* Page content */}
+        <main style={{
+          flex: 1,
+          padding: '24px'
+        }}>
+          <PanelErrorBoundary>
+            <Outlet />
+          </PanelErrorBoundary>
+        </main>
       </div>
 
-      {/* Mobile Menu Drawer */}
-      {isMobileMenuOpen && (
-        <div className="lg:hidden fixed inset-0 z-40 flex">
-          <div className="w-[260px] bg-[#1A1208] h-full pt-16 shadow-2xl">
-            <SidebarContent />
-          </div>
-          <div className="flex-1 bg-black/50" onClick={() => setIsMobileMenuOpen(false)}></div>
-        </div>
-      )}
-
-      {/* Main Content Area */}
-      <main className="flex-1 lg:ml-[260px] pt-16 lg:pt-0 min-h-screen pb-12">
-        <Outlet />
-      </main>
     </div>
-  );
-};
-
-export default AdminLayout;
+  )
+}

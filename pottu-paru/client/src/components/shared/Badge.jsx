@@ -1,19 +1,20 @@
 import React from 'react';
 
 const Badge = ({ label, variant = 'gray' }) => {
-  const variants = {
-    brand: 'bg-brand-primary text-white',
-    success: 'bg-green-100 text-green-800',
-    warning: 'bg-yellow-100 text-yellow-800',
-    gray: 'bg-gray-100 text-gray-800',
-    error: 'bg-red-100 text-red-800',
+  const styles = {
+    brand:   { background: '#FFF0E6', color: '#E8640C' },
+    success: { background: '#E8F5EE', color: '#2D6A4F' },
+    warning: { background: '#FEF3DC', color: '#B45309' },
+    gray:    { background: '#F0EDE8', color: '#5C5249' },
+    error:   { background: '#FDEAEA', color: '#D62828' },
   };
+
+  const s = styles[variant] || styles.gray;
 
   return (
     <span
-      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-        variants[variant] || variants.gray
-      }`}
+      className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
+      style={s}
     >
       {label}
     </span>

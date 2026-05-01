@@ -5,10 +5,21 @@ const MealPlan = require('../models/MealPlan');
 const { Parser } = require('json2csv');
 
 // Middleware helper to ensure restaurant exists for the owner
+// Auto-creates a blank restaurant if the user has restaurant role but no restaurant yet
 const getRestaurant = async (userId) => {
-  const restaurant = await Restaurant.findOne({ ownerId: userId });
+  let restaurant = await Restaurant.findOne({ ownerId: userId });
   if (!restaurant) {
-    throw new Error('Restaurant not found for this owner');
+    // Auto-create a blank restaurant for this owner
+    restaurant = await Restaurant.create({
+      ownerId: userId,
+      name: 'My Restaurant',
+      description: 'Update your restaurant details to get started.',
+      cuisineTypes: [],
+      address: { street: 'Update address', city: 'Update', state: 'Update', pincode: '000000' },
+      location: { type: 'Point', coordinates: [0, 0] },
+      isApproved: false,
+      isOpen: false,
+    });
   }
   return restaurant;
 };
@@ -97,8 +108,7 @@ exports.getOrders = async (req, res, next) => {
     const orders = await Order.find(query)
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
-      .limit(parseInt(limit))
-      .populate('customerId', 'name phone');
+      .limit(parseInt(limit));
       
     res.json({ success: true, data: orders });
   } catch (error) {

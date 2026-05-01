@@ -72,69 +72,100 @@ const RestaurantMealPlansPage = () => {
   if (loading) return <div className="p-8 text-center text-gray-500">Loading meal plans...</div>;
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div className="flex justify-between items-center mb-8 pb-6 border-b border-gray-200">
+    <div style={{ maxWidth: 1200, margin: '0 auto', padding: 'clamp(16px, 3vw, 32px) clamp(12px, 3vw, 24px)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px', borderBottom: '1px solid #E5E7EB', paddingBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <h1 className="text-3xl font-extrabold text-[#1A1208] mb-2 flex items-center gap-3">
-            <span className="text-[#E8640C]">🍱</span> Meal Plans
+          <h1 style={{ fontSize: '1.875rem', fontWeight: 800, color: '#111827', margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span style={{ color: '#EA580C' }}>🍱</span> Meal Plans
           </h1>
-          <p className="text-gray-600">Create and manage 5-day or 7-day subscription menus for your customers.</p>
+          <p style={{ color: '#4B5563', margin: 0, fontSize: '1rem' }}>
+            Create and manage subscription menus to guarantee recurring revenue.
+          </p>
         </div>
         <button 
           onClick={() => openModal()}
-          className="bg-[#1A1208] text-white px-6 py-3 rounded-xl font-bold hover:bg-black transition-colors shadow-sm"
+          style={{ backgroundColor: '#111827', color: '#FFFFFF', padding: '12px 24px', borderRadius: '8px', fontWeight: 800, border: 'none', cursor: 'pointer', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)' }}
         >
           + Create Plan
         </button>
       </div>
 
       {plans.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-gray-200 p-12 text-center shadow-sm">
-          <div className="text-6xl mb-4">🍽️</div>
-          <h2 className="text-xl font-bold text-[#1A1208] mb-2">No Meal Plans yet</h2>
-          <p className="text-gray-500 mb-6 max-w-md mx-auto">Offer subscriptions to guarantee recurring revenue and help customers plan their week.</p>
-          <button onClick={() => openModal()} className="bg-[#E8640C] text-white px-6 py-2.5 rounded-lg font-bold shadow-sm hover:bg-orange-600 transition-colors">Create your first plan</button>
+        <div style={{ textAlign: 'center', padding: '80px 24px', backgroundColor: '#FFFFFF', borderRadius: '16px', border: '1px solid #E5E7EB', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+          <div style={{ fontSize: '4rem', marginBottom: '24px' }}>🍽️</div>
+          <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#111827', margin: '0 0 12px 0' }}>No Meal Plans yet</h2>
+          <p style={{ color: '#6B7280', maxWidth: '400px', margin: '0 0 32px 0', lineHeight: 1.5 }}>Offer 5-day or 7-day subscriptions to guarantee recurring revenue and help your customers plan their week efficiently.</p>
+          <button 
+            onClick={() => openModal()} 
+            style={{ backgroundColor: '#EA580C', color: '#FFFFFF', padding: '14px 32px', borderRadius: '8px', fontWeight: 800, border: 'none', cursor: 'pointer', boxShadow: '0 4px 6px -1px rgba(234, 88, 12, 0.2)' }}
+          >
+            Create your first plan
+          </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))', gap: '20px' }}>
           {plans.map(plan => (
-            <div key={plan._id} className={`bg-white rounded-2xl border ${plan.isActive ? 'border-orange-200 shadow-md' : 'border-gray-200 opacity-70'} overflow-hidden flex flex-col`}>
-              <div className={`p-4 border-b ${plan.isActive ? 'bg-orange-50 border-orange-100' : 'bg-gray-50 border-gray-100'}`}>
-                <div className="flex justify-between items-start mb-1">
-                  <h3 className="font-extrabold text-lg text-gray-900 line-clamp-1">{plan.name}</h3>
-                  <div className="font-extrabold text-[#E8640C] text-lg">₹{plan.price}</div>
+            <div key={plan._id} style={{ 
+              backgroundColor: '#FFFFFF', borderRadius: '16px', border: '1px solid #E5E7EB', 
+              boxShadow: plan.isActive ? '0 4px 6px -1px rgba(0,0,0,0.05)' : 'none', 
+              opacity: plan.isActive ? 1 : 0.65, display: 'flex', flexDirection: 'column', overflow: 'hidden',
+              transition: 'all 0.2s ease'
+            }}>
+              
+              {/* Card Header */}
+              <div style={{ padding: '20px', borderBottom: '1px solid #E5E7EB', backgroundColor: plan.isActive ? '#FFF7ED' : '#F9FAFB' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
+                  <h3 style={{ margin: 0, fontWeight: 800, fontSize: '1.125rem', color: '#111827' }}>{plan.name}</h3>
+                  <div style={{ fontWeight: 800, color: '#EA580C', fontSize: '1.25rem' }}>₹{plan.price}</div>
                 </div>
-                <div className="flex items-center gap-2 text-sm font-bold text-gray-500">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.875rem', fontWeight: 700, color: '#6B7280' }}>
                   <span>📅</span> {plan.duration} Days Plan
                 </div>
               </div>
               
-              <div className="p-4 flex-1">
-                <div className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Daily Schedule</div>
-                <div className="space-y-2">
+              {/* Card Content */}
+              <div style={{ padding: '20px', flex: 1 }}>
+                <div style={{ fontSize: '0.6875rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#9CA3AF', marginBottom: '16px' }}>Daily Schedule</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                   {plan.schedule?.slice(0,3).map((s, idx) => {
                     const item = menuItems.find(m => m._id === s.menuItemId);
                     return (
-                      <div key={idx} className="flex justify-between text-sm items-center">
-                        <span className="text-gray-700 truncate mr-2"><span className="font-bold text-gray-400 mr-1">D{s.day}</span> {item ? item.name : 'Unknown Item'}</span>
-                        <span className="text-gray-500 font-mono text-xs">{s.deliveryTime}</span>
+                      <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: '0.875rem', color: '#374151', display: 'flex', alignItems: 'center', gap: '8px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <span style={{ fontWeight: 800, color: '#9CA3AF' }}>D{s.day}</span> 
+                          <span style={{ fontWeight: 600 }}>{item ? item.name : 'Unknown Item'}</span>
+                        </span>
+                        <span style={{ fontSize: '0.75rem', color: '#6B7280', fontWeight: 700, fontFamily: 'monospace' }}>{s.deliveryTime}</span>
                       </div>
                     );
                   })}
                   {plan.duration > 3 && (
-                    <div className="text-xs text-center text-gray-400 font-bold italic pt-1">... and {plan.duration - 3} more days</div>
+                    <div style={{ fontSize: '0.75rem', textAlign: 'center', color: '#9CA3AF', fontWeight: 800, marginTop: '8px', fontStyle: 'italic' }}>
+                      ... and {plan.duration - 3} more days
+                    </div>
                   )}
                 </div>
               </div>
 
-              <div className="p-4 border-t border-gray-100 flex gap-2 mt-auto bg-gray-50">
+              {/* Card Footer */}
+              <div style={{ padding: '16px', borderTop: '1px solid #E5E7EB', backgroundColor: '#F9FAFB', display: 'flex', gap: '12px' }}>
                 <button 
                   onClick={() => handleToggle(plan._id)}
-                  className={`flex-1 text-xs font-bold py-2 rounded-lg border ${plan.isActive ? 'bg-white text-gray-700 border-gray-300 hover:bg-gray-100' : 'bg-[#E8640C] text-white border-[#E8640C] hover:bg-orange-600'}`}
+                  style={{
+                    flex: 1, padding: '10px', borderRadius: '8px', fontWeight: 800, fontSize: '0.875rem', cursor: 'pointer', transition: 'all 0.2s',
+                    backgroundColor: plan.isActive ? '#FFFFFF' : '#EA580C',
+                    color: plan.isActive ? '#374151' : '#FFFFFF',
+                    border: plan.isActive ? '1px solid #D1D5DB' : '1px solid transparent'
+                  }}
                 >
                   {plan.isActive ? 'Deactivate' : 'Activate'}
                 </button>
-                <button onClick={() => openModal(plan)} className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg text-xs font-bold hover:bg-gray-100 shadow-sm">Edit</button>
+                <button 
+                  onClick={() => openModal(plan)} 
+                  style={{ padding: '10px 24px', backgroundColor: '#FFFFFF', border: '1px solid #D1D5DB', color: '#374151', borderRadius: '8px', fontSize: '0.875rem', fontWeight: 800, cursor: 'pointer', transition: 'background 0.2s' }}
+                >
+                  Edit
+                </button>
               </div>
             </div>
           ))}

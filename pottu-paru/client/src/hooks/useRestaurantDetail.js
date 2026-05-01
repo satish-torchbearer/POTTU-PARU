@@ -19,7 +19,7 @@ const useRestaurantDetail = (id) => {
         const docSnap = await getDoc(docRef);
         
         if (docSnap.exists()) {
-          setRestaurant({ _id: docSnap.id, ...docSnap.data() });
+          setRestaurant({ id: docSnap.id, _id: docSnap.id, ...docSnap.data() });
         } else {
           setError('Restaurant not found');
         }

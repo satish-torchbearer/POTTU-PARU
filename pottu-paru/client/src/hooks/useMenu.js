@@ -20,7 +20,7 @@ const useMenu = (restaurantId, dietaryFilter = 'All') => {
         
         let allItems = [];
         querySnapshot.forEach((doc) => {
-          allItems.push({ _id: doc.id, ...doc.data() });
+          allItems.push({ id: doc.id, _id: doc.id, ...doc.data() });
         });
 
         // Apply dietary filter
@@ -34,11 +34,28 @@ const useMenu = (restaurantId, dietaryFilter = 'All') => {
 
         // Group by category
         const grouped = allItems.reduce((acc, item) => {
-          const cat = item.category || 'Uncategorized';
+          const cat = item.itemCategory || item.category || 'Uncategorized';
           if (!acc[cat]) {
             acc[cat] = [];
           }
-          acc[cat].push(item);
+          // Normalize item fields for the UI
+          const normalizedItem = {
+            ...item,
+            name: item.itemName || item.name,
+            price: item.itemPrice || item.price,
+            offerPrice: (item.offerPrice && item.offerPrice > 0) ? Number(item.offerPrice) : ((item.discountPrice && item.discountPrice > 0) ? Number(item.discountPrice) : null),
+            category: item.itemCategory || item.category,
+            description: item.itemDescription || item.description,
+            image: item.itemImage || item.photoUrl || item.image,
+            // Promotional fields
+            isBestSeller: item.isBestSeller || false,
+            isStudentFavorite: item.isStudentFavorite || false,
+            isSignatureDish: item.isSignatureDish || false,
+            specialTag: item.specialTag || '',
+            isTrending: item.isTrending || false,
+            urgencyMessage: item.urgencyMessage || '',
+          };
+          acc[cat].push(normalizedItem);
           return acc;
         }, {});
 

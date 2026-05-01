@@ -1,6 +1,6 @@
 const Razorpay = require('razorpay');
 const crypto = require('crypto');
-const { db, toObj, toArr } = require('../utils/firestore');
+const { admin, db, toObj, toArr } = require('../utils/firestore');
 
 const razorpay = new Razorpay({
   key_id: process.env.RAZORPAY_KEY_ID || 'rzp_test_dummy_key',
@@ -262,3 +262,64 @@ exports.checkDietarySafety = async (req, res, next) => {
     next(error);
   }
 };
+
+// 7. Assign Agent to Order
+exports.assignAgent = async (req, res, next) => {
+  try {
+    const { orderId } = req.params;
+    const agentId = req.user.userId;
+
+    const orderRef = db.collection('orders').doc(orderId);
+    const orderDoc = await orderRef.get();
+    if (!orderDoc.exists) return res.status(404).json({ success: false, message: 'Order not found' });
+    
+    const order = orderDoc.data();
+    if (order.status !== 'ready' || order.agentId) {
+      return res.status(400).json({ success: false, message: 'Order not available for pickup' });
+    }
+
+    await orderRef.update({
+      agentId: agentId,
+      status: 'picked-up',
+      updatedAt: new Date().toISOString()
+    });
+
+    await db.collection('users').doc(agentId).update({ isAvailable: false });
+
+    res.status(200).json({ success: true, message: 'Order assigned successfully' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// 8. Update Order Status
+exports.updateOrderStatus = async (req, res, next) => {
+  try {
+    const { orderId } = req.params;
+    const { status } = req.body;
+    
+    const orderRef = db.collection('orders').doc(orderId);
+    const orderDoc = await orderRef.get();
+    if (!orderDoc.exists) return res.status(404).json({ success: false, message: 'Order not found' });
+
+    await orderRef.update({ 
+      status,
+      updatedAt: new Date().toISOString()
+    });
+
+    if (status === 'delivered') {
+      const order = orderDoc.data();
+      if (order.agentId) {
+        await db.collection('users').doc(order.agentId).update({ 
+          isAvailable: true, 
+          totalDeliveries: admin.firestore.FieldValue.increment(1) 
+        });
+      }
+    }
+
+    res.status(200).json({ success: true, message: `Order status updated to ${status}` });
+  } catch (error) {
+    next(error);
+  }
+};
+

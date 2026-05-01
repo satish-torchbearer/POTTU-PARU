@@ -1,0 +1,77 @@
+Food Name,Price,Category,Diet Type,Best Seller,Recommended,Signature,Available
+Fresh Veg Pizza,140,Pizza,Veg,Yes,Yes,No,Yes
+Corn Margherita,160,Pizza,Veg,No,Yes,No,Yes
+Mushroom Pizza,180,Pizza,Veg,No,No,No,Yes
+Paneer Pizza,180,Pizza,Veg,Yes,Yes,No,Yes
+Mixed Veg Pizza,200,Pizza,Veg,No,Yes,No,Yes
+Panner Tikka Pizza,190,Pizza,Veg,Yes,Yes,Yes,Yes
+Chicken Pizza,180,Pizza,Non-Veg,Yes,Yes,No,Yes
+Egg Pizza,150,Pizza,Non-Veg,No,No,No,Yes
+Tandoori Chicken Pizza,200,Pizza,Non-Veg,Yes,Yes,Yes,Yes
+BBQ Chicken Pizza,220,Pizza,Non-Veg,Yes,Yes,Yes,Yes
+Chicken Loaded Pizza,220,Pizza,Non-Veg,Yes,Yes,No,Yes
+Veg Burger,90,Burger,Veg,Yes,Yes,No,Yes
+Mushroom Burger,100,Burger,Veg,No,No,No,Yes
+Paneer Burger,100,Burger,Veg,Yes,Yes,No,Yes
+Tandoori Burger,120,Burger,Veg,Yes,Yes,Yes,Yes
+BBQ Burger,120,Burger,Veg,Yes,Yes,Yes,Yes
+Chicken Burger,100,Burger,Non-Veg,Yes,Yes,No,Yes
+Tandoori Chicken Burger,110,Burger,Non-Veg,Yes,Yes,Yes,Yes
+BBQ Chicken Burger,110,Burger,Non-Veg,Yes,Yes,Yes,Yes
+Egg Chicken Burger,120,Burger,Non-Veg,No,Yes,No,Yes
+Tower Chicken Burger,120,Burger,Non-Veg,Yes,Yes,Yes,Yes
+Veg Sandwich,70,Sandwich,Veg,No,Yes,No,Yes
+Mushroom Sandwich,90,Sandwich,Veg,No,No,No,Yes
+Paneer Sandwich,90,Sandwich,Veg,Yes,Yes,No,Yes
+Mixed Veg Sandwich,100,Sandwich,Veg,No,Yes,No,Yes
+BBQ Sandwich,100,Sandwich,Veg,Yes,Yes,Yes,Yes
+Chicken Sandwich,80,Sandwich,Non-Veg,Yes,Yes,No,Yes
+Egg Sandwich,90,Sandwich,Non-Veg,No,No,No,Yes
+Tandoori Sandwich,100,Sandwich,Non-Veg,Yes,Yes,Yes,Yes
+BBQ Chicken Sandwich,100,Sandwich,Non-Veg,Yes,Yes,Yes,Yes
+Loaded Chicken Sandwich,120,Sandwich,Non-Veg,Yes,Yes,Yes,Yes
+Veg Wrap,70,Wraps,Veg,No,Yes,No,Yes
+Mushroom Wrap,90,Wraps,Veg,No,No,No,Yes
+Paneer Wrap,90,Wraps,Veg,Yes,Yes,No,Yes
+Tandoori Wrap,100,Wraps,Veg,Yes,Yes,Yes,Yes
+BBQ Wrap,100,Wraps,Veg,Yes,Yes,Yes,Yes
+Chicken Wrap,80,Wraps,Non-Veg,Yes,Yes,No,Yes
+Tandoori Wrap Chicken,100,Wraps,Non-Veg,Yes,Yes,Yes,Yes
+BBQ Wrap Chicken,100,Wraps,Non-Veg,Yes,Yes,Yes,Yes
+Loaded Chicken Wrap,120,Wraps,Non-Veg,Yes,Yes,Yes,Yes
+Pani Poori,50,Mini Chaat,Veg,Yes,Yes,Yes,Yes
+Dahi Poori,80,Mini Chaat,Veg,Yes,Yes,No,Yes
+Sev Poori,80,Mini Chaat,Veg,Yes,Yes,No,Yes
+Sweet Corn,30,Mini Chaat,Veg,No,Yes,No,Yes
+Masala Corn,40,Mini Chaat,Veg,Yes,Yes,No,Yes
+Pepper Corn,40,Mini Chaat,Veg,No,No,No,Yes
+French Fries,70,Starters,Veg,Yes,Yes,No,Yes
+Peri Peri Fries,80,Starters,Veg,Yes,Yes,Yes,Yes
+Veg Cutlet,80,Starters,Veg,No,Yes,No,Yes
+Veg Roll,70,Starters,Veg,No,No,No,Yes
+Paneer Roll,80,Starters,Veg,Yes,Yes,No,Yes
+Cheese Corn Nuggets,100,Starters,Veg,Yes,Yes,Yes,Yes
+Oreo Milkshake,100,Milkshakes,Veg,Yes,Yes,Yes,Yes
+Chocolate Milkshake,100,Milkshakes,Veg,Yes,Yes,No,Yes
+Kitkat Milkshake,100,Milkshakes,Veg,Yes,Yes,No,Yes
+Butterscotch Milkshake,100,Milkshakes,Veg,No,Yes,No,Yes
+Vanilla Ice Cream,30,Ice Cream,Veg,No,Yes,No,Yes
+Chocolate Ice Cream,50,Ice Cream,Veg,Yes,Yes,No,Yes
+Butterscotch Ice Cream,50,Ice Cream,Veg,No,No,No,Yes
+Royal Falooda,100,Ice Cream,Veg,Yes,Yes,Yes,Yes
+Special Falooda,120,Ice Cream,Veg,Yes,Yes,Yes,Yes
+Lemon Juice,30,Fresh Juice,Veg,No,Yes,No,Yes
+Mosambi Juice,40,Fresh Juice,Veg,No,No,No,Yes
+Watermelon Juice,60,Fresh Juice,Veg,Yes,Yes,No,Yes
+Pomegranate Juice,100,Fresh Juice,Veg,Yes,Yes,Yes,Yes
+Apple Juice,100,Fresh Juice,Veg,Yes,Yes,No,Yes
+Virgin Mojito,80,Mojito,Veg,Yes,Yes,Yes,Yes
+Blue Curacao,80,Mojito,Veg,No,Yes,No,Yes
+Green Apple Mojito,80,Mojito,Veg,Yes,Yes,No,Yes
+Strawberry Mojito,80,Mojito,Veg,No,No,No,Yes
+Kiwi Mojito,80,Mojito,Veg,Yes,Yes,No,Yes
+Sweet Lassi,80,Lassi,Veg,Yes,Yes,No,Yes
+Pista Lassi,80,Lassi,Veg,No,Yes,No,Yes
+Rose Fizz Lassi,80,Lassi,Veg,Yes,Yes,Yes,Yes
+Strawberry Lassi,80,Lassi,Veg,No,No,No,Yes
+Chocolate Lassi,80,Lassi,Veg,Yes,Yes,No,Yes

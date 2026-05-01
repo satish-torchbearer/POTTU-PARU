@@ -9,22 +9,27 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@google/generative-ai": "^0.24.1",
     "@hello-pangea/dnd": "^18.0.1",
-    "@react-google-maps/api": "^2.20.8",
     "@tailwindcss/postcss": "^4.2.4",
     "axios": "^1.6.7",
     "firebase": "^12.12.1",
+    "leaflet": "^1.9.4",
+    "leaflet-control-geocoder": "^2.4.0",
+    "leaflet-routing-machine": "^3.2.12",
+    "lucide-react": "^1.11.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
+    "react-leaflet": "^4.2.1",
     "react-router-dom": "^6.22.0",
-    "recharts": "^3.8.1",
-    "socket.io-client": "^4.8.3"
+    "recharts": "^3.8.1"
   },
   "devDependencies": {
     "@types/react": "^18.2.55",
     "@types/react-dom": "^18.2.19",
     "@vitejs/plugin-react": "^4.2.1",
     "autoprefixer": "^10.5.0",
+    "cypress": "^15.14.1",
     "postcss": "^8.5.10",
     "tailwindcss": "^4.2.4",
     "terser": "^5.46.1",

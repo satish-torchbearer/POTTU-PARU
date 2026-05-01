@@ -13,8 +13,7 @@ const orderItemSchema = new mongoose.Schema({
 
 const orderSchema = new mongoose.Schema({
   customerId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
+    type: String,
     required: [true, 'Customer ID is required'],
   },
   restaurantId: {
@@ -23,8 +22,7 @@ const orderSchema = new mongoose.Schema({
     required: [true, 'Restaurant ID is required'],
   },
   agentId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
+    type: String,
     default: null,
   },
   items: {

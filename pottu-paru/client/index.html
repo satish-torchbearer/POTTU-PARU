@@ -3,14 +3,40 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Pottu Paru — Premium food delivery platform with meal planning, group ordering, and sustainability tracking." />
-  <meta name="theme-color" content="#0a0a0f" />
+  <meta name="description" content="Pottu Paru — Premium food delivery platform with fair pricing, meal planning, group ordering, and sustainability tracking. Order from top restaurants near you." />
+  <meta name="theme-color" content="#E8640C" />
+  <meta name="robots" content="index, follow" />
+  <meta property="og:title" content="Pottu Paru — Premium Food Delivery" />
+  <meta property="og:description" content="Smart food ordering with fair pricing. Order from top restaurants near you." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://pottu-paru-c1cd9.web.app/" />
+
+  <!-- Preconnect to critical origins -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://firebasestorage.googleapis.com" />
+  <link rel="preconnect" href="https://firestore.googleapis.com" />
+
+  <!-- Non-blocking font loading via media swap -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  </noscript>
+
+  <link rel="icon" href="data:,">
   <title>Pottu Paru — Premium Food Delivery</title>
 </head>
 <body>
+  <!-- Prevent theme flash: apply saved theme (or light default) before React loads -->
+  <script>
+    (function() {
+      var t = localStorage.getItem('pottu_paru_theme');
+      var theme = (t === 'dark') ? 'dark' : 'light';
+      document.documentElement.classList.add(theme);
+      document.documentElement.setAttribute('data-theme', theme);
+      document.documentElement.style.colorScheme = theme;
+    })();
+  </script>
   <div id="root"></div>
   <script type="module" src="/src/main.jsx"></script>
 </body>

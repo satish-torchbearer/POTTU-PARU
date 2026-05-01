@@ -1,0 +1,363 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ═══════════════════════════════════════════════════════════
+    // HELPER FUNCTIONS
+    // ═══════════════════════════════════════════════════════════
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function getUserRole() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid)) ? 
+             ('role' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data ? 
+               get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role : 'customer') 
+             : null;
+    }
+    
+    function isAdmin() {
+      return isAuthenticated() && getUserRole() == 'admin';
+    }
+    
+    function isRestaurant() {
+      return isAuthenticated() && getUserRole() == 'restaurant';
+    }
+    
+    function isAgent() {
+      return isAuthenticated() && getUserRole() == 'agent';
+    }
+    
+    function isCustomer() {
+      return isAuthenticated() && getUserRole() == 'customer';
+    }
+    
+    function isNotSuspended() {
+      return !exists(/databases/$(database)/documents/users/$(request.auth.uid)) || 
+             !('isSuspended' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data) ||
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isSuspended != true;
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // USERS COLLECTION
+    // ═══════════════════════════════════════════════════════════
+    match /users/{userId} {
+      // Users can read their own profile; admin can read all
+      allow read: if isOwner(userId) || isAdmin();
+      // Users can create their own profile on signup. Non-customers MUST be created inactive.
+      allow create: if (isOwner(userId) && (
+        (!('role' in request.resource.data) || request.resource.data.role == 'customer') ||
+        (request.resource.data.role in ['restaurant', 'agent'] && request.resource.data.isActive == false)
+      )) || isAdmin();
+      // Users can update their own profile, but cannot change their role
+      allow update: if (isOwner(userId) && (!('role' in request.resource.data) || request.resource.data.role == resource.data.role)) || isAdmin();
+      // Only admin can delete users
+      allow delete: if isAdmin();
+      
+      // Sub-collection: addresses
+      match /addresses/{addressId} {
+        allow read, write: if isOwner(userId);
+      }
+      
+      // Sub-collection: notifications
+      match /notifications/{notifId} {
+        allow read: if isOwner(userId);
+        allow create: if isAuthenticated(); // System can create notifications
+        allow update: if isOwner(userId); // Mark as read
+        allow delete: if isOwner(userId);
+      }
+      
+      // Sub-collection: preferences (user settings, favorites, search history)
+      match /preferences/{prefId} {
+        allow read, write: if isOwner(userId);
+      }
+      
+      // Sub-collection: cart (active cart synced via CartContext)
+      match /cart/{cartId} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+    
+    // Agents — admin can query all agents for management
+    // Allow reading user profiles where role == 'agent' for delivery assignment
+    match /users/{userId} {
+      allow read: if isAuthenticated() && (
+        isOwner(userId) || 
+        isAdmin() || 
+        isRestaurant() // Restaurants need to see assigned agents
+      );
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // RESTAURANTS COLLECTION
+    // ═══════════════════════════════════════════════════════════
+    match /restaurants/{restaurantId} {
+      // Public read for browsing restaurants
+      allow read: if true;
+      // Only restaurant owners and admins can create/update
+      allow create: if isRestaurant() || isAdmin();
+      allow update: if isAuthenticated() && (
+        isAdmin() || 
+        resource.data.ownerId == request.auth.uid
+      );
+      allow delete: if isAdmin();
+      
+      // Menu items sub-collection
+      match /menuItems/{itemId} {
+        allow read: if true; // Public menu browsing
+        allow write: if isAuthenticated() && (
+          isAdmin() || 
+          get(/databases/$(database)/documents/restaurants/$(restaurantId)).data.ownerId == request.auth.uid
+        );
+      }
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // TOP-LEVEL MENU ITEMS (used by HomePage, CartPage searches)
+    // ═══════════════════════════════════════════════════════════
+    match /menuItems/{itemId} {
+      allow read: if true; // Public menu browsing
+      allow write: if isAuthenticated() && (isAdmin() || isRestaurant());
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // ORDERS COLLECTION
+    // ═══════════════════════════════════════════════════════════
+    match /orders/{orderId} {
+      allow read: if isAuthenticated() && (
+        resource.data.customerId == request.auth.uid ||
+        resource.data.restaurantOwnerId == request.auth.uid ||
+        resource.data.deliveryAgentId == request.auth.uid ||
+        isAdmin() ||
+        isRestaurant() ||
+        isAgent()
+      );
+      
+      // Customers can create orders
+      allow create: if isAuthenticated() && isNotSuspended();
+      
+      // Status updates by authorized parties
+      // Agents can update orders they're assigned to OR accept unassigned orders
+      allow update: if isAuthenticated() && (
+        resource.data.customerId == request.auth.uid ||
+        resource.data.restaurantOwnerId == request.auth.uid ||
+        resource.data.deliveryAgentId == request.auth.uid ||
+        isAdmin() ||
+        isRestaurant() ||
+        isAgent()
+      );
+      
+      // Only admin can delete orders
+      allow delete: if isAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // SUPPORT TICKETS
+    // ═══════════════════════════════════════════════════════════
+    match /support_requests/{ticketId} {
+      allow read: if isAuthenticated() && (
+        resource.data.userId == request.auth.uid || isAdmin()
+      );
+      allow create: if isAuthenticated();
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+    
+    match /supportTickets/{ticketId} {
+      allow read: if isAuthenticated() && (
+        resource.data.agentId == request.auth.uid || isAdmin()
+      );
+      allow create: if isAuthenticated() && (isAgent() || isRestaurant());
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // AI QUERIES (Analytics)
+    // ═══════════════════════════════════════════════════════════
+    match /ai_queries/{queryId} {
+      allow create: if true; // Anonymous logging allowed
+      allow read: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // SYSTEM SETTINGS
+    // ═══════════════════════════════════════════════════════════
+    match /systemSettings/{settingId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // BANNERS & ANNOUNCEMENTS
+    // ═══════════════════════════════════════════════════════════
+    match /banners/{bannerId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    
+    match /homepage_banners/{bannerId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    
+    match /announcements/{announcementId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // PROMO CODES
+    // ═══════════════════════════════════════════════════════════
+    match /promoCodes/{promoId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // RESTAURANT SUPPORT TICKETS
+    // ═══════════════════════════════════════════════════════════
+    match /restaurant_support_tickets/{ticketId} {
+      allow read: if isAuthenticated() && (
+        resource.data.restaurantOwnerId == request.auth.uid || isAdmin()
+      );
+      allow create: if isRestaurant();
+      allow update: if isAdmin() || (
+        isRestaurant() && resource.data.restaurantOwnerId == request.auth.uid
+      );
+      allow delete: if isAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // OFFERS
+    // ═══════════════════════════════════════════════════════════
+    match /offers/{offerId} {
+      allow read: if true; // Public browsing
+      allow create: if isRestaurant() || isAdmin();
+      allow update: if isAuthenticated() && (
+        isAdmin() || resource.data.restaurantOwnerId == request.auth.uid ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedCount'])
+      );
+      allow delete: if isAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // GROUP CARTS
+    // ═══════════════════════════════════════════════════════════
+    match /groupCarts/{cartId} {
+      allow read, write: if isAuthenticated();
+      
+      match /participants/{userId} {
+        allow read, write: if isAuthenticated();
+      }
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // CAREERS
+    // ═══════════════════════════════════════════════════════════
+    match /jobs/{jobId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    
+    match /applications/{appId} {
+      allow read: if isAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+      allow create: if true; // Public job applications
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // SUBSCRIPTIONS
+    // ═══════════════════════════════════════════════════════════
+    match /subscriptions/{subId} {
+      allow read: if isAuthenticated() && (
+        resource.data.restaurantOwnerId == request.auth.uid || isAdmin()
+      );
+      allow create: if isRestaurant() || isAdmin();
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // PLATFORM CONFIG (coin rates, feature flags, etc.)
+    // ═══════════════════════════════════════════════════════════
+    match /platformConfig/{configId} {
+      allow read: if true; // Public config needed by checkout
+      allow write: if isAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // ADMIN PROMOS
+    // ═══════════════════════════════════════════════════════════
+    match /promos/{promoId} {
+      allow read: if true; // Customers need to validate promos
+      allow update: if isAuthenticated(); // Track usage count
+      allow create, delete: if isAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // DINING BOOKINGS
+    // ═══════════════════════════════════════════════════════════
+    match /diningBookings/{bookingId} {
+      allow read: if isAuthenticated() && (
+        resource.data.customerId == request.auth.uid ||
+        resource.data.restaurantOwnerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated() && (
+        resource.data.customerId == request.auth.uid ||
+        resource.data.restaurantOwnerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // PLATFORM STATS (Dashboard counters, coin config, commission rates)
+    // ═══════════════════════════════════════════════════════════
+    match /platformStats/{statId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // AI ASSISTANT MESSAGES (Admin-managed prompts & greetings)
+    // ═══════════════════════════════════════════════════════════
+    match /ai_assistant_messages/{msgId} {
+      allow read: if true; // Customer AI concierge needs public read
+      allow write: if isAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // COIN TRANSACTIONS (Loyalty economy ledger)
+    // ═══════════════════════════════════════════════════════════
+    match /coinTransactions/{txId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated(); // System creates on order completion
+      allow update, delete: if isAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // DELIVERY AGENTS (Legacy collection for backward compat)
+    // ═══════════════════════════════════════════════════════════
+    match /deliveryAgents/{agentId} {
+      allow read: if isAuthenticated();
+      allow write: if isOwner(agentId) || isAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // CATCH-ALL: Deny everything else
+    // ═══════════════════════════════════════════════════════════
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

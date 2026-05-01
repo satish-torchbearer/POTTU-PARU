@@ -1,4 +1,4 @@
-const { db } = require('../config/firebase');
+const { admin, db } = require('../config/firebase');
 
 /**
  * Helper to convert Firestore snapshots to Mongoose-like objects
@@ -17,4 +17,4 @@ const toArr = (snap) => {
   return result;
 };
 
-module.exports = { toObj, toArr, db };
+module.exports = { toObj, toArr, db, admin };

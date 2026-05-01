@@ -1,238 +1,497 @@
 import React, { useState, useEffect } from 'react';
-import api from '../../../utils/api';
+import { db } from '../../../firebase/config';
+import { collection, query, orderBy, limit, getDocs, updateDoc, doc, serverTimestamp } from 'firebase/firestore';
+import useAuth from '../../../hooks/useAuth';
 import RestaurantDrawer from '../../../components/admin/RestaurantDrawer';
+import BanModal from '../../../components/admin/BanModal';
 
 const AdminRestaurantsPage = () => {
   const [restaurants, setRestaurants] = useState([]);
+  const [allRestaurants, setAllRestaurants] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('all');
   const [search, setSearch] = useState('');
   
   const [selectedRestaurant, setSelectedRestaurant] = useState(null);
-  
-  // AI Tag Review State
-  const [flaggedItems, setFlaggedItems] = useState([]);
+  const [isBanModalOpen, setBanModalOpen] = useState(false);
+  const [modalActionType, setModalActionType] = useState('suspend_restaurant');
+  const { user: currentUser } = useAuth();
 
   const fetchRestaurants = async () => {
-    if (activeTab === 'tag-review') return;
     setLoading(true);
     try {
-      const statusParam = activeTab === 'all' ? '' : `status=${activeTab}&`;
-      const searchParam = search ? `search=${search}&` : '';
-      const res = await api.get(`/admin/restaurants?${statusParam}${searchParam}limit=50`);
-      if (res.data.success) {
-        setRestaurants(res.data.data);
-      }
+      const q = query(collection(db, 'restaurants'), orderBy('createdAt', 'desc'), limit(100));
+      const snap = await getDocs(q);
+      const list = snap.docs.map(d => {
+        const data = d.data();
+        return { 
+          _id: d.id, 
+          ...data,
+          // Backward compatibility normalization
+          name: data.restaurantName || data.name,
+          isApproved: data.approvalStatus === 'approved' || data.isApproved,
+          isSuspended: data.approvalStatus === 'suspended' || data.isSuspended,
+          cuisines: data.cuisines || data.cuisineTypes || data.cuisine || []
+        };
+      });
+      setAllRestaurants(list);
     } catch (error) {
-      console.error('Failed to fetch restaurants', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchFlaggedItems = async () => {
-    setLoading(true);
-    try {
-      const res = await api.get('/admin/menu-items/flagged');
-      if (res.data.success) {
-        setFlaggedItems(res.data.data);
-      }
-    } catch (error) {
-      console.error('Failed to fetch flagged items', error);
+      console.error('Error fetching restaurants. Note: Composite index for isApproved might be missing. Using client-side filter instead.', error);
+      // Fallback if index misses
+      const fallbackSnap = await getDocs(collection(db, 'restaurants'));
+      let list = fallbackSnap.docs.map(d => ({ _id: d.id, ...d.data() }));
+      list.sort((a,b) => {
+        const tA = a.createdAt?.seconds || 0;
+        const tB = b.createdAt?.seconds || 0;
+        return tB - tA;
+      });
+      setAllRestaurants(list);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      if (activeTab === 'tag-review') {
-        fetchFlaggedItems();
-      } else {
-        fetchRestaurants();
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [activeTab, search]);
+    fetchRestaurants();
+  }, []);
 
-  const fetchRestaurantDetails = async (id) => {
-    try {
-      const res = await api.get(`/admin/restaurants/${id}`);
-      if (res.data.success) {
-        setSelectedRestaurant(res.data.data);
-      }
-    } catch (error) {
-      console.error(error);
+  useEffect(() => {
+    let filtered = [...allRestaurants];
+
+    // Status Filter
+    if (activeTab === 'pending') filtered = filtered.filter(r => (r.approvalStatus === 'pending' || r.approvalStatus === 'rejected' || (!r.isApproved && !r.isSuspended)));
+    else if (activeTab === 'active') filtered = filtered.filter(r => (r.approvalStatus === 'approved' || (r.isApproved && !r.isSuspended)));
+    else if (activeTab === 'suspended') filtered = filtered.filter(r => (r.approvalStatus === 'suspended' || r.isSuspended));
+
+    // Search Filter
+    if (search) {
+      const s = search.toLowerCase();
+      filtered = filtered.filter(r => 
+        (r.name && r.name.toLowerCase().includes(s)) || 
+        (r.address?.city && r.address.city.toLowerCase().includes(s)) ||
+        (r.cuisine && Array.isArray(r.cuisine) && r.cuisine.join(',').toLowerCase().includes(s))
+      );
     }
-  };
+    setRestaurants(filtered);
+  }, [search, activeTab, allRestaurants]);
 
   const handleApprove = async (id) => {
-    if(!window.confirm('Approve this restaurant?')) return;
     try {
-      await api.patch(`/admin/restaurants/${id}/approve`);
+      await updateDoc(doc(db, 'restaurants', id), { 
+        approvalStatus: 'approved',
+        isActive: true,
+        isApproved: true,
+        isSuspended: false,
+        status: 'active',
+        approvedAt: serverTimestamp()
+      });
       setSelectedRestaurant(null);
       fetchRestaurants();
+      alert('Restaurant Approved Successfully');
     } catch (error) {
-      alert('Action failed');
+      alert('Failed to approve');
     }
   };
 
-  const handleSuspend = async (id) => {
-    const reason = window.prompt('Enter reason for suspension:');
+  const handleReject = async (id) => {
+    const reason = window.prompt('Enter rejection reason (will be visible to restaurant owner):');
     if (!reason) return;
     try {
-      // In this version we just hit the endpoint. If we want reason we can send it in body.
-      await api.patch(`/admin/restaurants/${id}/suspend`, { reason });
+      await updateDoc(doc(db, 'restaurants', id), { 
+        approvalStatus: 'rejected',
+        isActive: false,
+        isApproved: false,
+        isSuspended: false,
+        status: 'rejected',
+        rejectionReason: reason,
+        rejectedAt: serverTimestamp()
+      });
       setSelectedRestaurant(null);
       fetchRestaurants();
+      alert('Restaurant Rejected (data preserved)');
     } catch (error) {
-      alert('Action failed');
+      alert('Failed to reject');
     }
   };
 
-  const handleReactivate = async (id) => {
-    if(!window.confirm('Reactivate this restaurant?')) return;
+  const handleSuspend = async (reason) => {
+    if (!selectedRestaurant) return;
     try {
-      await api.patch(`/admin/restaurants/${id}/approve`); // Approve works as reactivate
+      await updateDoc(doc(db, 'restaurants', selectedRestaurant._id), { 
+        approvalStatus: 'suspended',
+        isActive: false,
+        status: "suspended",
+        isSuspended: true, 
+        isApproved: false, 
+        suspensionReason: reason,
+        suspendedAt: serverTimestamp(),
+        suspendedBy: currentUser?.email || 'System Admin'
+      });
+      setBanModalOpen(false);
       setSelectedRestaurant(null);
       fetchRestaurants();
+      alert('Restaurant Suspended Successfully');
     } catch (error) {
-      alert('Action failed');
+      console.error('Suspend error:', error);
+      alert('Failed to suspend restaurant');
     }
   };
 
-  const handleResolveTag = async (id, action, newTags = null) => {
+  const handleReactivate = async () => {
+    if (!selectedRestaurant) return;
     try {
-      await api.patch(`/admin/menu-items/${id}/resolve-review`, { action, newTags });
-      fetchFlaggedItems();
+      await updateDoc(doc(db, 'restaurants', selectedRestaurant._id), { 
+        approvalStatus: 'approved',
+        isActive: true,
+        status: "active",
+        isSuspended: false, 
+        isApproved: true, 
+        suspensionReason: null,
+        suspendedAt: null,
+        reactivatedAt: serverTimestamp()
+      });
+      setBanModalOpen(false);
+      setSelectedRestaurant(null);
+      fetchRestaurants();
+      alert('Restaurant Reactivated Successfully');
     } catch (error) {
-      alert('Failed to resolve tag');
+      console.error('Error reactivating restaurant:', error);
+      alert('Failed to reactivate restaurant');
     }
   };
+
+  const openSuspendModal = () => {
+    setModalActionType('suspend_restaurant');
+    setBanModalOpen(true);
+  };
+
+  const openReactivateModal = () => {
+    setModalActionType('reactivate_restaurant');
+    setBanModalOpen(true);
+  };
+
+  if (loading) return (
+    <div className="p-16 text-center text-gray-500 font-bold">
+      Loading Restaurants...
+    </div>
+  );
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-[1600px] mx-auto">
-      <div className="mb-8 border-b border-gray-200 pb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-extrabold text-[#1A1208] mb-2 flex items-center gap-3">
-            <span className="text-[#E8640C]">🏪</span> Restaurant Management
-          </h1>
-          <p className="text-gray-600">Approve, suspend, and review partner restaurants.</p>
+    <div className="max-w-[1600px] mx-auto py-8 px-4 sm:px-6">
+      
+      {/* Header */}
+      <div className="mb-10">
+        <h1 className="text-3xl font-800 text-gray-900 flex items-center gap-4">
+          <span className="text-3xl">🏬</span> Restaurant Management
+        </h1>
+        <p className="text-gray-500 mt-2 font-500">
+          Approve, suspend, and review partner restaurants across the platform.
+        </p>
+      </div>
+
+      {/* Filters and Search */}
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: '16px',
+        marginBottom: '20px',
+        flexWrap: 'wrap'
+      }}>
+        {/* Search */}
+        <div style={{
+          position: 'relative',
+          flex: 1,
+          minWidth: '240px',
+          maxWidth: '460px'
+        }}>
+          <span style={{
+            position: 'absolute',
+            left: '12px',
+            top: '50%',
+            transform: 'translateY(-50%)',
+            color: '#9C9189'
+          }}>🔍</span>
+          <input
+            type="text"
+            placeholder="Search by name, cuisine, or city..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={{
+              width: '100%',
+              padding: '10px 16px 10px 40px',
+              border: '1.5px solid #EDE8E0',
+              borderRadius: '10px',
+              fontSize: '0.875rem',
+              outline: 'none',
+              backgroundColor: 'white',
+              boxSizing: 'border-box'
+            }}
+          />
         </div>
-        
-        <div className="flex bg-gray-100 p-1 rounded-xl w-full md:w-auto">
-          {['all', 'pending', 'active', 'suspended', 'tag-review'].map(tab => (
+
+        {/* Status tabs */}
+        <div style={{
+          display: 'flex',
+          gap: '4px',
+          backgroundColor: '#F0EDE8',
+          borderRadius: '10px',
+          padding: '4px',
+          flexShrink: 0
+        }}>
+          {['All', 'Pending', 'Active', 'Suspended'].map(tab => (
             <button
               key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`flex-1 md:px-6 py-2 rounded-lg text-sm font-bold capitalize transition-colors ${activeTab === tab ? 'bg-white text-[#1A1208] shadow-sm' : 'text-gray-500 hover:text-gray-800'}`}
+              onClick={() => setActiveTab(tab.toLowerCase())}
+              style={{
+                padding: '7px 14px',
+                borderRadius: '7px',
+                border: 'none',
+                cursor: 'pointer',
+                fontSize: '0.8rem',
+                fontWeight: activeTab === tab.toLowerCase() ? 600 : 400,
+                backgroundColor: activeTab === tab.toLowerCase()
+                  ? 'white' : 'transparent',
+                color: activeTab === tab.toLowerCase()
+                  ? '#1A1208' : '#9C9189',
+                boxShadow: activeTab === tab.toLowerCase()
+                  ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+                transition: 'all 0.15s ease',
+                whiteSpace: 'nowrap'
+              }}
             >
-              {tab === 'tag-review' ? 'Menu Tags ⚠️' : tab}
+              {tab}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Search Bar */}
-      <div className="mb-6 flex gap-4">
-        <div className="flex-1 relative">
-          <input 
-            type="text" 
-            placeholder="Search by name, cuisine, or city..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-3 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#E8640C] focus:border-transparent"
-          />
-          <span className="absolute left-4 top-3.5 text-gray-400">🔍</span>
-        </div>
-      </div>
-
       {/* Table */}
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-gray-50 text-gray-500 text-xs uppercase tracking-wider font-bold">
-                <th className="px-6 py-4 border-b border-gray-200">Restaurant</th>
-                <th className="px-6 py-4 border-b border-gray-200">Location</th>
-                <th className="px-6 py-4 border-b border-gray-200">Status</th>
-                <th className="px-6 py-4 border-b border-gray-200">Comm. %</th>
-                <th className="px-6 py-4 border-b border-gray-200">Trust Badges</th>
-                <th className="px-6 py-4 border-b border-gray-200 text-right">Actions</th>
+      <div style={{
+        width: '100%',
+        overflowX: 'auto',
+        borderRadius: '12px',
+        border: '1px solid #EDE8E0',
+        backgroundColor: 'white'
+      }}>
+        <table style={{
+          width: '100%',
+          minWidth: '800px',
+          borderCollapse: 'collapse'
+        }}>
+          <thead>
+            <tr style={{
+              backgroundColor: '#F8F5F0',
+              borderBottom: '1px solid #EDE8E0'
+            }}>
+              <th style={{ padding: '12px 16px',
+                textAlign: 'left', fontSize: '0.75rem',
+                fontWeight: 600, color: '#9C9189',
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                whiteSpace: 'nowrap' }}>
+                Restaurant
+              </th>
+              <th style={{ padding: '12px 16px',
+                textAlign: 'left', fontSize: '0.75rem',
+                fontWeight: 600, color: '#9C9189',
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                whiteSpace: 'nowrap' }}>
+                Location
+              </th>
+              <th style={{ padding: '12px 16px',
+                textAlign: 'left', fontSize: '0.75rem',
+                fontWeight: 600, color: '#9C9189',
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                whiteSpace: 'nowrap' }}>
+                Status
+              </th>
+              <th style={{ padding: '12px 16px',
+                textAlign: 'left', fontSize: '0.75rem',
+                fontWeight: 600, color: '#9C9189',
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                whiteSpace: 'nowrap' }}>
+                Rating
+              </th>
+              <th style={{ padding: '12px 16px',
+                textAlign: 'left', fontSize: '0.75rem',
+                fontWeight: 600, color: '#9C9189',
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                whiteSpace: 'nowrap' }}>
+                Badges
+              </th>
+              <th style={{ padding: '12px 16px',
+                textAlign: 'right', fontSize: '0.75rem',
+                fontWeight: 600, color: '#9C9189',
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                whiteSpace: 'nowrap' }}>
+                Actions
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {restaurants.length === 0 ? (
+              <tr>
+                <td colSpan="6" style={{ padding: '48px', textAlign: 'center' }}>
+                  <div style={{ fontSize: '2rem', marginBottom: '16px' }}>🏬</div>
+                  <div style={{ color: '#9C9189', fontWeight: 600 }}>No restaurants found in this category.</div>
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100 text-sm">
-              {loading ? (
-                <tr><td colSpan="6" className="px-6 py-8 text-center text-gray-500">Loading data...</td></tr>
-              ) : activeTab === 'tag-review' ? (
-                flaggedItems.length === 0 ? (
-                  <tr><td colSpan="6" className="px-6 py-8 text-center text-gray-500">No items need review. Great!</td></tr>
-                ) : (
-                  flaggedItems.map(item => (
-                    <tr key={item._id} className="hover:bg-gray-50">
-                      <td className="px-6 py-4">
-                        <div className="font-bold text-gray-900">{item.name}</div>
-                        <div className="text-gray-500 text-xs">By {item.restaurantId?.name}</div>
-                      </td>
-                      <td className="px-6 py-4 text-xs text-gray-600 max-w-xs truncate">{item.description}</td>
-                      <td className="px-6 py-4">
-                        <div className="text-xs font-bold text-gray-500">Current: {item.dietaryTags?.join(', ') || 'None'}</div>
-                        <div className="text-xs font-bold text-red-600 mt-1">Suggested: {item.aiSuggestedTags?.join(', ') || 'None'}</div>
-                      </td>
-                      <td className="px-6 py-4 font-bold text-gray-900">{item.aiConfidence}</td>
-                      <td colSpan="2" className="px-6 py-4 text-right space-x-2">
-                        <button onClick={() => handleResolveTag(item._id, 'ignore')} className="px-3 py-1 bg-gray-100 text-gray-700 font-bold rounded hover:bg-gray-200">Ignore</button>
-                        <button onClick={() => handleResolveTag(item._id, 'approve_suggested', item.aiSuggestedTags)} className="px-3 py-1 bg-green-100 text-green-700 font-bold rounded hover:bg-green-200">Accept Suggestion</button>
-                      </td>
-                    </tr>
-                  ))
-                )
-              ) : restaurants.length === 0 ? (
-                <tr><td colSpan="6" className="px-6 py-8 text-center text-gray-500">No restaurants found.</td></tr>
-              ) : (
-                restaurants.map(rest => (
-                  <tr key={rest._id} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-6 py-4">
-                      <div className="font-bold text-gray-900">{rest.name}</div>
-                      <div className="text-gray-500 text-xs">{rest.cuisines?.join(', ')}</div>
-                    </td>
-                    <td className="px-6 py-4 text-gray-700">{rest.address?.city}</td>
-                    <td className="px-6 py-4">
-                      {rest.isApproved ? (
-                        rest.isActive ? 
-                          <span className="bg-green-50 text-green-700 border border-green-200 px-2 py-1 rounded-md font-bold text-xs">Active</span> :
-                          <span className="bg-red-50 text-red-700 border border-red-200 px-2 py-1 rounded-md font-bold text-xs">Suspended</span>
-                      ) : (
-                        <span className="bg-amber-50 text-amber-700 border border-amber-200 px-2 py-1 rounded-md font-bold text-xs">Pending</span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 font-bold text-gray-900">{rest.commissionRate || 15}%</td>
-                    <td className="px-6 py-4 flex gap-2 text-lg">
-                      <span className={rest.hasGreenBadge ? 'opacity-100' : 'opacity-20 grayscale'} title="Green Badge">🌱</span>
-                      <span className={rest.kitchenCamUrl ? 'opacity-100' : 'opacity-20 grayscale'} title="Kitchen Cam">🎥</span>
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <button 
-                        onClick={() => fetchRestaurantDetails(rest._id)}
-                        className="text-[#E8640C] font-bold hover:underline px-3 py-1 bg-orange-50 rounded-lg"
-                      >
-                        Review
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+            ) : (
+              restaurants.map((r, i) => (
+                <tr key={r._id} style={{
+                  borderBottom: i < restaurants.length-1
+                    ? '1px solid #F0EDE8' : 'none',
+                  transition: 'background 0.15s'
+                }}>
+                  <td style={{ padding: '14px 16px' }}>
+                    <div style={{
+                      fontWeight: 600,
+                      fontSize: '0.9rem',
+                      color: '#1A1208'
+                    }}>{r.name}</div>
+                    <div style={{
+                      fontSize: '0.75rem',
+                      color: '#9C9189',
+                      marginTop: '2px'
+                    }}>{r.cuisine?.slice(0,3).join(', ') || 'Global Cuisine'}</div>
+                  </td>
+                  <td style={{
+                    padding: '14px 16px',
+                    fontSize: '0.875rem',
+                    color: '#5C5249',
+                    whiteSpace: 'nowrap'
+                  }}>{typeof r.address === 'string' ? r.address : r.address?.city || '—'}</td>
+                  <td style={{ padding: '14px 16px' }}>
+                    <span style={{
+                      padding: '4px 10px',
+                      borderRadius: '9999px',
+                      fontSize: '0.75rem',
+                      fontWeight: 600,
+                      backgroundColor: r.isApproved && !r.isSuspended
+                        ? '#E8F5EE' : r.isSuspended ? '#FEE2E2' : r.approvalStatus === 'rejected' ? '#FEE2E2' : '#FEF3DC',
+                      color: r.isApproved && !r.isSuspended
+                        ? '#2D6A4F' : r.isSuspended ? '#991B1B' : r.approvalStatus === 'rejected' ? '#991B1B' : '#B45309'
+                    }}>
+                      {r.isSuspended ? 'Suspended' : r.approvalStatus === 'rejected' ? 'Rejected' : r.isApproved ? 'Active' : 'Pending'}
+                    </span>
+                  </td>
+                  <td style={{
+                    padding: '14px 16px',
+                    fontSize: '0.875rem',
+                    color: '#5C5249'
+                  }}>
+                    ⭐ {r.rating || 0}
+                  </td>
+                  <td style={{ padding: '14px 16px' }}>
+                    <div style={{ display: 'flex', gap: '8px', fontSize: '1.2rem' }}>
+                      {r.hasGreenBadge && <span title="Green Badge">🌿</span>}
+                      {r.hasKitchenCam && <span title="Kitchen Cam">🎥</span>}
+                      {!r.hasGreenBadge && !r.hasKitchenCam && <span style={{ color: '#9C9189', fontSize: '0.75rem' }}>None</span>}
+                    </div>
+                  </td>
+                  <td style={{
+                    padding: '14px 16px',
+                    textAlign: 'right',
+                    whiteSpace: 'nowrap'
+                  }}>
+                    <button
+                      onClick={() => setSelectedRestaurant(r)}
+                      style={{
+                        padding: '6px 14px',
+                        backgroundColor: 'transparent',
+                        color: '#E8640C',
+                        border: '1.5px solid #E8640C',
+                        borderRadius: '8px',
+                        cursor: 'pointer',
+                        fontSize: '0.8rem',
+                        fontWeight: 600,
+                        marginRight: '6px'
+                      }}>Review</button>
+                    {r.isApproved && !r.isSuspended && (
+                      <button
+                        onClick={() => { setSelectedRestaurant(r); openSuspendModal(); }}
+                        style={{
+                          padding: '6px 14px',
+                          backgroundColor: 'transparent',
+                          color: '#D62828',
+                          border: '1.5px solid #D62828',
+                          borderRadius: '8px',
+                          cursor: 'pointer',
+                          fontSize: '0.8rem',
+                          fontWeight: 600
+                        }}>Suspend</button>
+                    )}
+                    {r.isSuspended && (
+                      <button
+                        onClick={() => { setSelectedRestaurant(r); openReactivateModal(); }}
+                        style={{
+                          padding: '6px 14px',
+                          backgroundColor: 'transparent',
+                          color: '#059669',
+                          border: '1.5px solid #059669',
+                          borderRadius: '8px',
+                          cursor: 'pointer',
+                          fontSize: '0.8rem',
+                          fontWeight: 600
+                        }}>Reactivate</button>
+                    )}
+                    {!r.isApproved && !r.isSuspended && (
+                      <>
+                        <button
+                          onClick={() => handleApprove(r._id)}
+                          style={{
+                            padding: '6px 14px',
+                            backgroundColor: '#2D6A4F',
+                            color: 'white',
+                            border: 'none',
+                            borderRadius: '8px',
+                            cursor: 'pointer',
+                            fontSize: '0.8rem',
+                            fontWeight: 600,
+                            marginRight: '6px'
+                          }}>Approve</button>
+                        <button
+                          onClick={() => handleReject(r._id)}
+                          style={{
+                            padding: '6px 14px',
+                            backgroundColor: 'transparent',
+                            color: '#DC2626',
+                            border: '1.5px solid #DC2626',
+                            borderRadius: '8px',
+                            cursor: 'pointer',
+                            fontSize: '0.8rem',
+                            fontWeight: 600
+                          }}>Reject</button>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
       </div>
 
       <RestaurantDrawer 
         restaurant={selectedRestaurant} 
         onClose={() => setSelectedRestaurant(null)}
         onApprove={handleApprove}
-        onSuspend={handleSuspend}
-        onReactivate={handleReactivate}
+        onSuspend={openSuspendModal}
+        onReactivate={openReactivateModal}
+      />
+
+      <BanModal 
+        isOpen={isBanModalOpen} 
+        onClose={() => setBanModalOpen(false)} 
+        onConfirm={modalActionType === 'suspend_restaurant' ? handleSuspend : handleReactivate} 
+        actionType={modalActionType}
+        restaurantName={selectedRestaurant?.name}
       />
     </div>
   );

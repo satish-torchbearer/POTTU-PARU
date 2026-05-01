@@ -2,8 +2,7 @@ const mongoose = require('mongoose');
 
 const deliveryAgentSchema = new mongoose.Schema({
   userId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
+    type: String,
     required: [true, 'User ID is required'],
     unique: true,
   },

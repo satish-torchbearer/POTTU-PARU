@@ -2,8 +2,7 @@ const mongoose = require('mongoose');
 
 const participantSchema = new mongoose.Schema({
   userId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
+    type: String,
     required: true,
   },
   items: [{
@@ -25,8 +24,7 @@ const participantSchema = new mongoose.Schema({
 
 const groupCartSchema = new mongoose.Schema({
   createdBy: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
+    type: String,
     required: [true, 'Creator ID is required'],
   },
   restaurantId: {
@@ -51,7 +49,7 @@ const groupCartSchema = new mongoose.Schema({
     default: 'host-pays'
   },
   splitPayments: [{
-    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    userId: { type: String },
     amount: Number,
     isPaid: { type: Boolean, default: false }
   }],

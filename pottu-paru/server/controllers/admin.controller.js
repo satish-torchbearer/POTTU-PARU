@@ -101,8 +101,7 @@ exports.getRestaurants = async (req, res, next) => {
 
     const restaurants = await Restaurant.find(query)
       .skip((page - 1) * limit)
-      .limit(parseInt(limit))
-      .populate('ownerId', 'name email phone');
+      .limit(parseInt(limit));
 
     res.json({ success: true, data: restaurants });
   } catch (error) {
@@ -112,7 +111,7 @@ exports.getRestaurants = async (req, res, next) => {
 
 exports.getRestaurantById = async (req, res, next) => {
   try {
-    const restaurant = await Restaurant.findById(req.params.id).populate('ownerId', 'name email phone');
+    const restaurant = await Restaurant.findById(req.params.id);
     if (!restaurant) return res.status(404).json({ success: false, message: 'Not found' });
     
     const orders = await Order.find({ restaurantId: restaurant._id });
@@ -254,9 +253,7 @@ exports.getOrders = async (req, res, next) => {
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(parseInt(limit))
-      .populate('userId', 'name')
-      .populate('restaurantId', 'name')
-      .populate('agentId', 'name');
+      .populate('restaurantId', 'name');
 
     res.json({ success: true, data: orders });
   } catch (error) {
@@ -267,9 +264,7 @@ exports.getOrders = async (req, res, next) => {
 exports.getOrderById = async (req, res, next) => {
   try {
     const order = await Order.findById(req.params.id)
-      .populate('userId', 'name email phone')
-      .populate('restaurantId', 'name address')
-      .populate('agentId', 'name phone vehicle');
+      .populate('restaurantId', 'name address');
     if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
     res.json({ success: true, data: order });
   } catch (error) {
@@ -465,8 +460,7 @@ exports.getTransactions = async (req, res, next) => {
     const transactions = await Transaction.find()
       .sort({ timestamp: -1 })
       .skip((page - 1) * limit)
-      .limit(parseInt(limit))
-      .populate('userId', 'name email');
+      .limit(parseInt(limit));
     res.json({ success: true, data: transactions });
   } catch (error) {
     next(error);

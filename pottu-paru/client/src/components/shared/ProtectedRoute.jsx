@@ -2,6 +2,10 @@ import { Navigate, useLocation } from 'react-router-dom';
 import useAuth from '../../hooks/useAuth';
 import LoadingSpinner from './LoadingSpinner';
 
+/**
+ * ProtectedRoute — blocks unauthorized access and redirects wrong roles
+ * to their correct panel instead of showing "Access Denied".
+ */
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { user, isAuthenticated, loading } = useAuth();
   const location = useLocation();
@@ -14,24 +18,28 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
     return <Navigate to="/login" state={{ from: location.pathname }} replace />;
   }
 
-  if (allowedRoles && !allowedRoles.includes(user.role)) {
-    return (
-      <div className="page-center">
-        <div className="glass-card" style={{ padding: '3rem', textAlign: 'center', maxWidth: '450px' }}>
-          <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>🚫</div>
-          <h2 className="heading-lg" style={{ marginBottom: '0.75rem' }}>Access Denied</h2>
-          <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>
-            Your role <strong style={{ color: 'var(--accent-primary)' }}>"{user.role}"</strong> does not have permission to access this page.
-          </p>
-          <button className="btn btn-primary" onClick={() => window.history.back()}>
-            Go Back
-          </button>
-        </div>
-      </div>
-    );
+  const userRole = user?.role || localStorage.getItem('userRole') || 'customer';
+
+  if (allowedRoles && !allowedRoles.includes(userRole)) {
+    // Instead of showing "Access Denied", redirect to their correct panel
+    const redirectPath = getRoleHomePath(userRole);
+    return <Navigate to={redirectPath} replace />;
   }
 
   return children;
 };
+
+/**
+ * Returns the home path for a given role.
+ */
+function getRoleHomePath(role) {
+  switch (role) {
+    case 'admin': return '/admin/dashboard';
+    case 'restaurant': return '/restaurant/dashboard';
+    case 'agent': return '/agent/dashboard';
+    case 'customer':
+    default: return '/';
+  }
+}
 
 export default ProtectedRoute;

@@ -1,10 +1,29 @@
-import React from 'react';
-import { Outlet, NavLink, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Outlet, NavLink, Link, useNavigate, useLocation } from 'react-router-dom';
 import useAuth from '../../hooks/useAuth';
+import NotificationBell from '../../components/shared/NotificationBell';
+import ThemeToggle from '../../components/shared/ThemeToggle';
+import PanelErrorBoundary from '../../components/shared/PanelErrorBoundary';
 
 const RestaurantLayout = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+
+  // Track viewport width
+  useEffect(() => {
+    const checkMobile = () => setIsMobile(window.innerWidth < 768);
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
+  }, []);
+
+  // Close mobile menu on route change
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+  }, [location.pathname]);
 
   const handleLogout = async () => {
     await logout();
@@ -15,87 +34,138 @@ const RestaurantLayout = () => {
     { name: 'Dashboard', path: '/restaurant/dashboard', icon: '📊' },
     { name: 'Orders', path: '/restaurant/orders', icon: '🛎️' },
     { name: 'Menu', path: '/restaurant/menu', icon: '📋' },
+    { name: 'Offers', path: '/restaurant/offers', icon: '🎟️' },
+    { name: 'Subscription', path: '/restaurant/subscription', icon: '💳' },
+    { name: 'Payment Settings', path: '/restaurant/payment-settings', icon: '🏦' },
     { name: 'Kitchen Cam', path: '/restaurant/kitchen-cam', icon: '📹' },
     { name: 'Chef Profile', path: '/restaurant/chef-profile', icon: '👨‍🍳' },
     { name: 'Meal Plans', path: '/restaurant/meal-plans', icon: '🍱' },
     { name: 'Analytics', path: '/restaurant/analytics', icon: '📈' },
+    { name: 'Dining', path: '/restaurant/dining', icon: '🪑' },
+    { name: 'Profile Settings', path: '/restaurant/profile', icon: '⚙️' },
+    { name: 'Contact Admin', path: '/restaurant/support', icon: '🎧' },
   ];
 
   return (
-    <div className="min-h-screen bg-[#FDF6EC] flex flex-col md:flex-row font-sans">
+    <div className="restaurant-layout-root">
       
-      {/* Sidebar for Desktop */}
-      <aside className="hidden md:flex w-64 bg-[#1A1208] text-white flex-col shadow-xl z-20">
-        <div className="p-6 border-b border-gray-800">
-          <h1 className="text-2xl font-extrabold text-[#E8640C] tracking-tight flex items-center gap-2">
-            <span>🥘</span> Pottu Paru
-          </h1>
-          <p className="text-xs text-gray-400 font-medium mt-1 uppercase tracking-widest">Restaurant Partner</p>
-        </div>
-        
-        <nav className="flex-1 p-4 space-y-1 overflow-y-auto custom-scrollbar">
-          {navItems.map((item) => (
-            <NavLink
-              key={item.name}
-              to={item.path}
-              className={({ isActive }) => 
-                `flex items-center gap-3 px-4 py-3 rounded-lg font-medium transition-all duration-200 ${
-                  isActive ? 'bg-[#E8640C] text-white shadow-lg shadow-[#E8640C]/20' : 'text-gray-400 hover:bg-gray-800 hover:text-white'
-                }`
-              }
-            >
-              <span className="text-xl">{item.icon}</span>
-              {item.name}
-            </NavLink>
-          ))}
-        </nav>
-
-        <div className="p-4 border-t border-gray-800 bg-[#1A1208] relative z-30">
-          <div className="flex items-center gap-3 mb-4 px-2">
-            <div className="w-10 h-10 rounded-full bg-gray-800 border border-gray-700 flex items-center justify-center text-white font-bold shrink-0">
-              {user?.name?.charAt(0) || 'R'}
-            </div>
-            <div className="truncate">
-              <div className="font-bold text-white text-sm truncate">{user?.name}</div>
-              <div className="text-xs text-[#2D6A4F] font-bold">● Online</div>
-            </div>
+      {/* ═══ DESKTOP SIDEBAR ═══ */}
+      <aside className="restaurant-sidebar-desktop">
+        <Link to="/restaurant/dashboard" className="restaurant-sidebar-brand">
+          <img
+            src="/official-logo.png"
+            alt="Pottu Paru"
+            className="restaurant-sidebar-logo"
+            onError={(e) => {
+              e.target.style.display = 'none';
+              e.target.nextSibling.style.display = 'flex';
+            }}
+          />
+          <div style={{ display: 'none', width: 40, height: 40, backgroundColor: '#E8640C', borderRadius: 8, alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 700, color: 'white', flexShrink: 0 }}>P²</div>
+          <div>
+            <div style={{ color: 'var(--text-primary)', fontWeight: 700, fontSize: '1rem', lineHeight: 1.2 }}>Pottu Paru</div>
+            <div style={{ color: '#E8640C', fontSize: '0.65rem', fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Restaurant Panel</div>
           </div>
-          <button 
-            onClick={handleLogout}
-            className="w-full text-left px-4 py-2 text-sm font-medium text-red-400 hover:bg-red-900/30 rounded-lg transition-colors flex items-center gap-2"
-          >
-            <span>🚪</span> Logout
-          </button>
-        </div>
+        </Link>
+
+        <nav className="restaurant-sidebar-nav">
+          <div className="restaurant-sidebar-section-label">RESTAURANT PORTAL</div>
+          <div className="restaurant-sidebar-links">
+            {navItems.map((item) => (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                className={({ isActive }) => `restaurant-nav-link ${isActive ? 'active' : ''}`}
+              >
+                <span className="restaurant-nav-icon">{item.icon}</span>
+                {item.name}
+              </NavLink>
+            ))}
+          </div>
+        </nav>
       </aside>
 
-      {/* Main Content Area */}
-      <main className="flex-1 overflow-y-auto pb-20 md:pb-0 relative z-10">
-        <div className="md:hidden bg-[#1A1208] p-4 shadow-sm border-b border-gray-800 flex justify-between items-center sticky top-0 z-20 text-white">
-          <h1 className="text-xl font-extrabold text-[#E8640C]">Pottu Paru</h1>
-          <button onClick={handleLogout} className="text-sm font-bold text-gray-300 bg-gray-800 px-3 py-1.5 rounded-lg">Logout</button>
+      {/* ═══ MAIN CONTENT AREA ═══ */}
+      <div className="restaurant-main-area">
+        
+        {/* ─── TOP HEADER ─── */}
+        <header className="restaurant-header">
+          {/* Mobile hamburger */}
+          <button className="restaurant-hamburger" onClick={() => setIsMobileMenuOpen(true)} aria-label="Open menu">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+
+          {/* Mobile brand (only visible on mobile) */}
+          <Link to="/restaurant/dashboard" className="restaurant-header-brand-mobile">
+            <span style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--text-primary)' }}>Pottu Paru</span>
+          </Link>
+
+          {/* Desktop spacer */}
+          <div className="restaurant-header-spacer"></div>
+
+          {/* Right side actions */}
+          <div className="restaurant-header-actions">
+            <ThemeToggle />
+            <NotificationBell />
+            <div className="restaurant-header-divider"></div>
+            <div className="restaurant-header-user">
+              <div className="restaurant-header-user-info">
+                <div className="restaurant-header-user-name">{user?.name || 'Restaurant Owner'}</div>
+                <div className="restaurant-header-user-role">Partner Account</div>
+              </div>
+              <div className="restaurant-header-avatar" onClick={handleLogout} title="Click to Logout">
+                {user?.name?.charAt(0).toUpperCase() || 'R'}
+              </div>
+            </div>
+          </div>
+        </header>
+
+        {/* ─── PAGE CONTENT ─── */}
+        <main className="restaurant-page-content">
+          <PanelErrorBoundary>
+            <Outlet />
+          </PanelErrorBoundary>
+        </main>
+      </div>
+
+      {/* ═══ MOBILE SIDEBAR OVERLAY ═══ */}
+      {isMobileMenuOpen && (
+        <div className="restaurant-mobile-overlay" onClick={() => setIsMobileMenuOpen(false)}>
+          <aside className="restaurant-mobile-sidebar" onClick={(e) => e.stopPropagation()}>
+            <div className="restaurant-mobile-sidebar-header">
+              <Link to="/restaurant/dashboard" onClick={() => setIsMobileMenuOpen(false)} style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none' }}>
+                <img src="/official-logo.png" alt="Pottu Paru" style={{ height: 36, width: 'auto', objectFit: 'contain' }} onError={e => e.target.style.display = 'none'} />
+                <div>
+                  <div style={{ color: 'var(--text-primary)', fontWeight: 700, fontSize: '0.95rem' }}>Pottu Paru</div>
+                  <div style={{ color: '#E8640C', fontSize: '0.6rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em' }}>Restaurant Panel</div>
+                </div>
+              </Link>
+              <button onClick={() => setIsMobileMenuOpen(false)} className="restaurant-mobile-close" aria-label="Close menu">✕</button>
+            </div>
+            
+            <nav className="restaurant-mobile-nav">
+              <div className="restaurant-sidebar-section-label">RESTAURANT PORTAL</div>
+              {navItems.map((item) => (
+                <NavLink
+                  key={item.path}
+                  to={item.path}
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className={({ isActive }) => `restaurant-nav-link ${isActive ? 'active' : ''}`}
+                >
+                  <span className="restaurant-nav-icon">{item.icon}</span>
+                  {item.name}
+                </NavLink>
+              ))}
+            </nav>
+
+            <div className="restaurant-mobile-sidebar-footer">
+              <button onClick={handleLogout} className="restaurant-mobile-logout">
+                Logout Securely
+              </button>
+            </div>
+          </aside>
         </div>
-        <Outlet />
-      </main>
-
-      {/* Bottom Nav for Mobile */}
-      <nav className="md:hidden fixed bottom-0 w-full bg-[#1A1208] border-t border-gray-800 flex justify-around p-2 pb-safe z-30 shadow-[0_-4px_20px_rgba(0,0,0,0.3)] overflow-x-auto custom-scrollbar">
-        {navItems.map((item) => (
-          <NavLink
-            key={item.name}
-            to={item.path}
-            className={({ isActive }) => 
-              `flex flex-col items-center p-2 rounded-lg min-w-[4.5rem] transition-colors ${
-                isActive ? 'text-[#E8640C]' : 'text-gray-500 hover:text-gray-300'
-              }`
-            }
-          >
-            <span className="text-xl mb-1">{item.icon}</span>
-            <span className="text-[10px] font-bold uppercase tracking-wider">{item.name.split(' ')[0]}</span>
-          </NavLink>
-        ))}
-      </nav>
-
+      )}
     </div>
   );
 };

@@ -1,62 +1,50 @@
-import { useState, useEffect } from 'react';
+import React from 'react';
+import { Link } from 'react-router-dom';
 import useAuth from '../../hooks/useAuth';
-import api from '../../utils/api';
 
+/**
+ * AgentDashboard — Quick overview card grid.
+ * Actual data fetching is done in AgentDashboardPage.
+ * This is used as a lightweight landing component.
+ */
 const AgentDashboard = () => {
   const { user } = useAuth();
-  const [message, setMessage] = useState('');
-
-  useEffect(() => {
-    const fetchDashboard = async () => {
-      try {
-        const { data } = await api.get('/agent/dashboard');
-        setMessage(data.message);
-      } catch (err) {
-        setMessage('Failed to load dashboard');
-      }
-    };
-    fetchDashboard();
-  }, []);
 
   return (
-    <div className="page-container animate-fade-in-up">
-      <div style={{ marginBottom: 'var(--space-2xl)' }}>
-        <h1 className="heading-xl" style={{ marginBottom: 'var(--space-sm)' }}>
-          Delivery <span className="text-gradient">Agent Panel</span> 🚴
+    <div style={{ maxWidth: 1000, margin: '0 auto', padding: '32px 16px' }}>
+      <div style={{ marginBottom: 32 }}>
+        <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#1A1208', marginBottom: 8 }}>
+          Delivery <span style={{ color: '#E8640C' }}>Agent Panel</span> 🚴
         </h1>
-        <p style={{ color: 'var(--text-secondary)' }}>Manage your deliveries and earnings.</p>
+        <p style={{ color: '#5C5249' }}>Manage your deliveries and earnings.</p>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 'var(--space-lg)' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16 }}>
         {[
-          { icon: '📦', title: 'Active Deliveries', desc: 'View your current delivery tasks', color: '#3b82f6' },
-          { icon: '💰', title: 'Earnings', desc: 'Track your daily and monthly earnings', color: '#22c55e' },
-          { icon: '📍', title: 'Navigation', desc: 'Get directions to your next stop', color: '#f97316' },
-          { icon: '⭐', title: 'My Rating', desc: 'View your delivery performance', color: '#eab308' },
+          { icon: '📦', title: 'Active Deliveries', desc: 'View your current delivery tasks', path: '/agent/pickups', color: '#3b82f6' },
+          { icon: '💰', title: 'Earnings', desc: 'Track your daily and monthly earnings', path: '/agent/dashboard', color: '#22c55e' },
+          { icon: '📍', title: 'Active Delivery', desc: 'Navigate to your current order', path: '/agent/active-delivery', color: '#f97316' },
+          { icon: '📋', title: 'History', desc: 'View past delivery records', path: '/agent/history', color: '#6b7280' },
         ].map((card, i) => (
-          <div key={i} className="glass-card" style={{
-            padding: 'var(--space-xl)', cursor: 'pointer',
-            animation: `fadeInUp 0.5s ease ${i * 80}ms both`,
+          <Link key={i} to={card.path} style={{
+            backgroundColor: '#FFF', borderRadius: 16, padding: 24,
+            boxShadow: '0 1px 3px rgba(0,0,0,0.06)', border: '1px solid #F3F4F6',
+            textDecoration: 'none', transition: 'all 0.2s', cursor: 'pointer',
+            display: 'block',
           }}>
             <div style={{
-              width: '48px', height: '48px', borderRadius: 'var(--radius-md)',
+              width: 48, height: 48, borderRadius: 12,
               background: `${card.color}15`, display: 'flex', alignItems: 'center',
-              justifyContent: 'center', fontSize: '1.5rem', marginBottom: 'var(--space-md)',
+              justifyContent: 'center', fontSize: '1.5rem', marginBottom: 16,
               border: `1px solid ${card.color}30`,
             }}>
               {card.icon}
             </div>
-            <h3 className="heading-md" style={{ marginBottom: 'var(--space-xs)' }}>{card.title}</h3>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem' }}>{card.desc}</p>
-          </div>
+            <h3 style={{ fontWeight: 700, color: '#1A1208', marginBottom: 4, fontSize: '1rem' }}>{card.title}</h3>
+            <p style={{ color: '#5C5249', fontSize: '0.875rem', margin: 0 }}>{card.desc}</p>
+          </Link>
         ))}
       </div>
-
-      {message && (
-        <p style={{ marginTop: 'var(--space-xl)', color: 'var(--text-muted)', fontSize: '0.8125rem', textAlign: 'center' }}>
-          API: {message}
-        </p>
-      )}
     </div>
   );
 };

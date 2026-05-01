@@ -2,39 +2,123 @@ import React from 'react';
 
 const DietaryWarningModal = ({ flaggedItems, onProceed, onCancel }) => {
   return (
-    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-md shadow-xl overflow-hidden animate-fade-in-up">
-        <div className="p-6">
-          <div className="flex items-center justify-center w-16 h-16 bg-red-100 text-red-600 rounded-full mx-auto mb-4 text-3xl">
-            ⚠️
-          </div>
-          <h2 className="text-2xl font-extrabold text-center text-gray-900 mb-2">Dietary Warning</h2>
-          <p className="text-center text-gray-600 mb-6 text-sm">
-            Based on your AI Dietary Profile, the following items in your cart may not be suitable for you:
+    <div style={{
+      position: 'fixed',
+      inset: 0,
+      backgroundColor: 'rgba(0,0,0,0.6)',
+      zIndex: 50,
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: '16px',
+    }}>
+      <div style={{
+        backgroundColor: 'white',
+        borderRadius: '20px',
+        width: '100%',
+        maxWidth: '440px',
+        boxShadow: '0 20px 60px rgba(0,0,0,0.25)',
+        overflow: 'hidden',
+        animation: 'fadeInUp 0.3s ease forwards',
+      }}>
+        <div style={{ padding: '28px 24px' }}>
+          {/* Warning icon */}
+          <div style={{
+            width: '64px',
+            height: '64px',
+            backgroundColor: '#FEF2F2',
+            borderRadius: '50%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            margin: '0 auto 16px',
+            fontSize: '1.75rem',
+          }}>⚠️</div>
+
+          <h2 style={{
+            fontSize: '1.375rem',
+            fontWeight: 800,
+            textAlign: 'center',
+            color: '#1A1208',
+            marginBottom: '8px',
+          }}>Dietary Warning</h2>
+
+          <p style={{
+            textAlign: 'center',
+            color: '#5C5249',
+            marginBottom: '24px',
+            fontSize: '0.85rem',
+            lineHeight: 1.5,
+          }}>
+            Based on your AI Dietary Profile, the following items may not be suitable:
           </p>
-          
-          <div className="space-y-3 mb-8 max-h-48 overflow-y-auto pr-2 scrollbar-hide">
+
+          {/* Flagged items */}
+          <div style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px',
+            marginBottom: '28px',
+            maxHeight: '200px',
+            overflowY: 'auto',
+            paddingRight: '4px',
+          }}>
             {flaggedItems.map((item, idx) => (
-              <div key={idx} className="bg-red-50 p-3 rounded-lg border border-red-100">
-                <div className="font-bold text-gray-900 mb-1">{item.name}</div>
-                <div className="text-xs text-red-700">{item.reason}</div>
+              <div key={idx} style={{
+                backgroundColor: '#FEF2F2',
+                padding: '12px 14px',
+                borderRadius: '10px',
+                border: '1px solid #FECACA',
+              }}>
+                <div style={{
+                  fontWeight: 700,
+                  color: '#1A1208',
+                  marginBottom: '4px',
+                  fontSize: '0.9rem',
+                }}>{item.name}</div>
+                <div style={{
+                  fontSize: '0.75rem',
+                  color: '#B91C1C',
+                  lineHeight: 1.4,
+                }}>{item.reason}</div>
               </div>
             ))}
           </div>
 
-          <div className="flex gap-3">
-            <button 
+          {/* Buttons */}
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button
               onClick={onCancel}
-              className="flex-1 py-3 px-4 rounded-xl font-bold text-gray-700 bg-gray-100 hover:bg-gray-200 transition-colors"
-            >
-              Cancel Order
-            </button>
-            <button 
+              style={{
+                flex: 1,
+                padding: '14px',
+                borderRadius: '12px',
+                fontWeight: 700,
+                color: '#5C5249',
+                backgroundColor: '#F8F5F0',
+                border: 'none',
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+                fontSize: '0.9rem',
+                transition: 'background 0.15s',
+              }}
+            >Cancel Order</button>
+            <button
               onClick={onProceed}
-              className="flex-1 py-3 px-4 rounded-xl font-bold text-white bg-red-600 hover:bg-red-700 transition-colors"
-            >
-              Proceed Anyway
-            </button>
+              style={{
+                flex: 1,
+                padding: '14px',
+                borderRadius: '12px',
+                fontWeight: 700,
+                color: 'white',
+                backgroundColor: '#D62828',
+                border: 'none',
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+                fontSize: '0.9rem',
+                transition: 'background 0.15s',
+              }}
+            >Proceed Anyway</button>
           </div>
         </div>
       </div>

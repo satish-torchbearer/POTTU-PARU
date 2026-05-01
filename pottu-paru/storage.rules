@@ -1,0 +1,94 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    
+    // ═══ HELPER FUNCTIONS ═══════════════════════════════════
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isImage() {
+      return request.resource.contentType.matches('image/.*');
+    }
+
+    function isVideo() {
+      return request.resource.contentType.matches('video/.*');
+    }
+    
+    function isValidMedia() {
+      return isImage() || isVideo();
+    }
+
+    // Max 10MB for images, 50MB for videos
+    function isValidSize() {
+      return request.resource.size < 10 * 1024 * 1024 || 
+             (isVideo() && request.resource.size < 50 * 1024 * 1024);
+    }
+
+    // ═══ PROFILE IMAGES ═════════════════════════════════════
+    // Users can only upload to their own profile folder
+    match /profile-images/{userId}/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAuthenticated() 
+                   && request.auth.uid == userId 
+                   && isImage() 
+                   && request.resource.size < 5 * 1024 * 1024; // 5MB max for profile
+    }
+
+    // ═══ RESTAURANTS ════════════════════════════════════════
+    match /restaurants/{restaurantId}/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAuthenticated() && isValidMedia() && isValidSize();
+    }
+
+    // ═══ MENU ITEMS ═════════════════════════════════════════
+    match /menu-items/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAuthenticated() && isImage() && isValidSize();
+    }
+
+    // ═══ ADMIN BANNERS ══════════════════════════════════════
+    match /banners/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAuthenticated() && isImage() && isValidSize();
+    }
+
+    // ═══ KITCHEN CAM ════════════════════════════════════════
+    match /kitchen-cam/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAuthenticated() && isValidMedia() && isValidSize();
+    }
+
+    // ═══ CHEF PROFILE IMAGES ════════════════════════════════
+    match /chef-profile/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAuthenticated() && isImage() && isValidSize();
+    }
+
+    // ═══ OFFERS BANNERS ═════════════════════════════════════
+    match /offers/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAuthenticated() && isImage() && isValidSize();
+    }
+
+    // ═══ PAYMENT SCREENSHOTS ════════════════════════════════
+    // Customers upload payment proof
+    match /payment-screenshots/{orderId}/{allPaths=**} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && isImage() && request.resource.size < 5 * 1024 * 1024;
+    }
+    
+    // ═══ GENERAL UPLOADS ════════════════════════════════════
+    match /uploads/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAuthenticated() && isValidMedia() && isValidSize();
+    }
+
+    // ═══ CATCH-ALL: Deny everything else ════════════════════
+    match /{allPaths=**} {
+      allow read: if true;
+      allow write: if false;
+    }
+  }
+}

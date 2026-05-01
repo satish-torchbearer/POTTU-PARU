@@ -1,79 +1,110 @@
 import React, { useState, useEffect } from 'react';
-import api from '../../../utils/api';
+import { db } from '../../../firebase/config';
+import { collection, getDocs, doc, updateDoc } from 'firebase/firestore';
+import { useToast } from '../../../components/shared/Toast';
 
 const AdminCarbonPage = () => {
+  const [allRestaurants, setAllRestaurants] = useState([]);
   const [restaurants, setRestaurants] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all'); // all, awarded, unawarded
+  const toast = useToast();
 
   const fetchRestaurants = async () => {
     setLoading(true);
     try {
-      const searchParam = search ? `search=${search}&` : '';
-      const res = await api.get(`/admin/restaurants?${searchParam}limit=100`);
-      if (res.data.success) {
-        setRestaurants(res.data.data);
-      }
+      const snap = await getDocs(collection(db, 'restaurants'));
+      const list = snap.docs.map(d => ({ _id: d.id, ...d.data() }));
+      setAllRestaurants(list);
     } catch (error) {
       console.error('Failed to fetch restaurants', error);
+      toast.error('Failed to load restaurants');
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchRestaurants();
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [search]);
+    fetchRestaurants();
+  }, []);
+
+  useEffect(() => {
+    let filtered = [...allRestaurants];
+    
+    if (search.trim()) {
+      const s = search.toLowerCase();
+      filtered = filtered.filter(r => 
+        r.name?.toLowerCase().includes(s) || 
+        r.address?.city?.toLowerCase().includes(s) ||
+        (typeof r.address === 'string' && r.address.toLowerCase().includes(s))
+      );
+    }
+
+    if (filter === 'awarded') {
+      filtered = filtered.filter(r => r.hasGreenBadge);
+    } else if (filter === 'unawarded') {
+      filtered = filtered.filter(r => !r.hasGreenBadge);
+    }
+
+    setRestaurants(filtered);
+  }, [search, filter, allRestaurants]);
 
   const toggleBadge = async (id, currentStatus) => {
     const award = !currentStatus;
     if (!window.confirm(`${award ? 'Award' : 'Revoke'} Green Badge for this restaurant?`)) return;
     try {
-      await api.patch(`/admin/restaurants/${id}/green-badge`, { award });
+      await updateDoc(doc(db, 'restaurants', id), { hasGreenBadge: award });
+      toast.success(`Green badge ${award ? 'awarded' : 'revoked'}`);
       fetchRestaurants();
     } catch (error) {
-      alert('Failed to update badge');
+      toast.error('Failed to update badge');
     }
   };
 
-  const filteredRestaurants = restaurants.filter(r => {
-    if (filter === 'awarded') return r.hasGreenBadge;
-    if (filter === 'unawarded') return !r.hasGreenBadge;
-    return true;
-  });
+  if (loading) return (
+    <div style={{ padding: '64px 24px', textAlign: 'center', color: '#6B7280', fontSize: '0.875rem', fontWeight: 500 }}>
+      Loading Restaurants...
+    </div>
+  );
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-[1600px] mx-auto">
-      <div className="mb-8 border-b border-gray-200 pb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-extrabold text-[#1A1208] mb-2 flex items-center gap-3">
-            <span className="text-green-600">🌱</span> Carbon Badges
-          </h1>
-          <p className="text-gray-600">Award Green Badges to sustainable restaurants to boost their visibility.</p>
-        </div>
+    <div style={{ maxWidth: 1200, margin: '0 auto', padding: '0 0 32px 0' }}>
+      
+      {/* Header */}
+      <div style={{ marginBottom: 32 }}>
+        <h1 style={{ fontSize: '1.875rem', fontWeight: 800, color: '#111827', margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: 12 }}>
+          <span style={{ fontSize: '1.5rem', color: '#10B981' }}>🌱</span> Carbon Badges
+        </h1>
+        <p style={{ margin: 0, color: '#6B7280', fontSize: '0.9375rem' }}>
+          Award Green Badges to sustainable restaurants to boost their visibility.
+        </p>
       </div>
 
-      <div className="mb-6 flex flex-col md:flex-row gap-4">
-        <div className="flex-1 relative">
+      {/* Filters and Search */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+        <div style={{ position: 'relative', flex: '1 1 300px', maxWidth: '400px' }}>
+          <span style={{ position: 'absolute', left: '16px', top: '12px', fontSize: '1rem' }}>🔍</span>
           <input 
             type="text" 
             placeholder="Search restaurants..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-3 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent"
+            style={{ width: '100%', padding: '12px 16px 12px 48px', border: '1px solid #D1D5DB', borderRadius: '8px', fontSize: '0.9375rem', outline: 'none', boxSizing: 'border-box' }}
           />
-          <span className="absolute left-4 top-3.5 text-gray-400">🔍</span>
         </div>
-        <div className="flex bg-gray-100 p-1 rounded-xl w-full md:w-auto">
+        
+        <div style={{ display: 'flex', backgroundColor: '#F3F4F6', padding: '4px', borderRadius: '8px', flexWrap: 'wrap' }}>
           {['all', 'awarded', 'unawarded'].map(tab => (
             <button
               key={tab}
               onClick={() => setFilter(tab)}
-              className={`flex-1 md:px-6 py-2 rounded-lg text-sm font-bold capitalize transition-colors ${filter === tab ? 'bg-white text-[#1A1208] shadow-sm' : 'text-gray-500 hover:text-gray-800'}`}
+              style={{
+                padding: '8px 24px', backgroundColor: filter === tab ? '#FFFFFF' : 'transparent',
+                color: filter === tab ? '#111827' : '#6B7280', border: 'none', borderRadius: '6px',
+                fontWeight: filter === tab ? 700 : 500, fontSize: '0.8125rem', textTransform: 'capitalize',
+                cursor: 'pointer', transition: 'all 0.15s', boxShadow: filter === tab ? '0 1px 2px rgba(0,0,0,0.05)' : 'none'
+              }}
             >
               {tab}
             </button>
@@ -81,41 +112,53 @@ const AdminCarbonPage = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-        {loading ? (
-          <div className="col-span-full py-12 text-center text-gray-500 font-bold">Loading...</div>
-        ) : filteredRestaurants.length === 0 ? (
-          <div className="col-span-full py-12 text-center text-gray-500 font-bold">No restaurants found.</div>
+      {/* Grid of Badges */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '24px' }}>
+        {restaurants.length === 0 ? (
+          <div style={{ gridColumn: '1 / -1', padding: '48px', textAlign: 'center' }}>
+            <div style={{ fontSize: '2rem', marginBottom: '8px' }}>🌱</div>
+            <div style={{ color: '#6B7280', fontSize: '0.875rem', fontWeight: 500 }}>No restaurants found.</div>
+          </div>
         ) : (
-          filteredRestaurants.map(r => (
-            <div key={r._id} className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden flex flex-col h-full">
+          restaurants.map(r => (
+            <div key={r._id} style={{ backgroundColor: '#FFFFFF', borderRadius: '16px', border: '1px solid #E5E7EB', boxShadow: '0 1px 2px rgba(0,0,0,0.02)', padding: '24px', display: 'flex', flexDirection: 'column', position: 'relative', overflow: 'hidden' }}>
+              
               {r.hasGreenBadge && (
-                <div className="absolute -top-6 -right-6 w-20 h-20 bg-green-100 rounded-full flex items-end justify-start p-4">
-                  <span className="text-2xl" title="Green Badge Awarded">🌱</span>
+                <div style={{ position: 'absolute', top: '-16px', right: '-16px', width: '64px', height: '64px', backgroundColor: '#D1FAE5', borderRadius: '50%', display: 'flex', alignItems: 'flex-end', justifyContent: 'flex-start', padding: '12px' }}>
+                  <span style={{ fontSize: '1.25rem' }}>🌱</span>
                 </div>
               )}
               
-              <div className="mb-4 pr-10">
-                <h3 className="font-bold text-lg text-gray-900 leading-tight">{r.name}</h3>
-                <p className="text-sm text-gray-500">{r.address?.city}</p>
+              <div style={{ marginBottom: '16px', paddingRight: '32px' }}>
+                <h3 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#111827', margin: '0 0 4px 0' }}>{r.name}</h3>
+                <p style={{ fontSize: '0.8125rem', color: '#6B7280', margin: 0 }}>
+                  {typeof r.address === 'string' ? r.address : r.address?.city || 'No Location'}
+                </p>
               </div>
               
-              <div className="flex-1">
-                <div className="text-xs text-gray-400 mb-2 font-bold uppercase tracking-widest">Sustainability Features</div>
-                <ul className="text-sm space-y-1 text-gray-600 mb-4">
-                  <li className="flex items-center gap-2"><span>{r.hasGreenBadge ? '✅' : '❌'}</span> Eco-friendly Packaging</li>
-                  <li className="flex items-center gap-2"><span>{r.hasGreenBadge ? '✅' : '❌'}</span> Local Sourcing</li>
-                  <li className="flex items-center gap-2"><span>{r.hasGreenBadge ? '✅' : '❌'}</span> Zero Waste Policy</li>
-                </ul>
+              <div style={{ flex: 1, marginBottom: '24px' }}>
+                <div style={{ fontSize: '0.6875rem', fontWeight: 700, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '12px' }}>Sustainability Features</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.875rem', color: '#4B5563' }}>
+                    <span>{r.hasGreenBadge ? '✅' : '❌'}</span> Eco-friendly Packaging
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.875rem', color: '#4B5563' }}>
+                    <span>{r.hasGreenBadge ? '✅' : '❌'}</span> Local Sourcing
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.875rem', color: '#4B5563' }}>
+                    <span>{r.hasGreenBadge ? '✅' : '❌'}</span> Zero Waste Policy
+                  </div>
+                </div>
               </div>
 
               <button 
                 onClick={() => toggleBadge(r._id, r.hasGreenBadge)}
-                className={`w-full py-2.5 rounded-xl font-bold transition-colors ${
-                  r.hasGreenBadge 
-                    ? 'bg-red-50 text-red-600 hover:bg-red-100 border border-red-200' 
-                    : 'bg-green-600 text-white hover:bg-green-700 shadow-sm'
-                }`}
+                style={{
+                  width: '100%', padding: '12px', borderRadius: '8px', fontWeight: 600, fontSize: '0.9375rem', cursor: 'pointer', transition: 'all 0.15s',
+                  backgroundColor: r.hasGreenBadge ? '#FEF2F2' : '#10B981',
+                  color: r.hasGreenBadge ? '#DC2626' : '#FFFFFF',
+                  border: r.hasGreenBadge ? '1px solid #FECACA' : 'none'
+                }}
               >
                 {r.hasGreenBadge ? 'Revoke Badge' : 'Award Green Badge'}
               </button>

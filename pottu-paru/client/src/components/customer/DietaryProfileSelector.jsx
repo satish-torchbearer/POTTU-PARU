@@ -37,7 +37,7 @@ const DietaryProfileSelector = () => {
   }, []);
 
   const toggleOption = (id) => {
-    setSelected(prev => 
+    setSelected(prev =>
       prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]
     );
   };
@@ -56,55 +56,133 @@ const DietaryProfileSelector = () => {
     }
   };
 
-  if (loading) return <div className="p-4 text-center text-gray-500">Loading dietary profile...</div>;
+  if (loading) {
+    return (
+      <div style={{
+        padding: '24px',
+        textAlign: 'center',
+        color: '#9C9189',
+        fontSize: '0.875rem',
+      }}>Loading dietary profile...</div>
+    );
+  }
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
-      <div className="p-5 border-b border-gray-100 bg-gray-50 flex justify-between items-center">
+    <div style={{
+      backgroundColor: 'white',
+      borderRadius: '16px',
+      border: '1px solid #EDE8E0',
+      overflow: 'hidden',
+    }}>
+      {/* Header */}
+      <div style={{
+        padding: '18px 20px',
+        borderBottom: '1px solid #F0EDE8',
+        backgroundColor: '#F8F5F0',
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: '12px',
+      }}>
         <div>
-          <h3 className="font-extrabold text-[#1A1208] text-lg flex items-center gap-2">
-            <span>🛡️</span> AI Dietary Safety Profile
-          </h3>
-          <p className="text-xs text-gray-500 mt-1">Select your restrictions. Our AI will automatically flag unsafe items across all menus.</p>
+          <h3 style={{
+            fontSize: '1.05rem',
+            fontWeight: 800,
+            color: '#1A1208',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            marginBottom: '4px',
+          }}>🛡️ AI Dietary Safety Profile</h3>
+          <p style={{ fontSize: '0.75rem', color: '#9C9189', margin: 0 }}>
+            Select your restrictions. Our AI will automatically flag unsafe items.
+          </p>
         </div>
-        <button 
-          onClick={saveProfile} 
+        <button
+          onClick={saveProfile}
           disabled={saving}
-          className="bg-[#E8640C] text-white px-4 py-2 rounded-xl font-bold text-sm hover:bg-[#CC5500] transition-colors disabled:opacity-50"
-        >
-          {saving ? 'Saving...' : 'Save Profile'}
-        </button>
+          style={{
+            padding: '8px 18px',
+            backgroundColor: '#E8640C',
+            color: 'white',
+            border: 'none',
+            borderRadius: '10px',
+            fontWeight: 700,
+            fontSize: '0.85rem',
+            cursor: saving ? 'not-allowed' : 'pointer',
+            opacity: saving ? 0.6 : 1,
+            fontFamily: 'inherit',
+            transition: 'all 0.15s',
+          }}
+        >{saving ? 'Saving...' : 'Save Profile'}</button>
       </div>
 
-      <div className="p-6">
+      {/* Body */}
+      <div style={{ padding: '20px' }}>
         {message && (
-          <div className={`mb-4 p-3 rounded-lg text-sm font-bold ${message.includes('Failed') ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-700'}`}>
-            {message}
-          </div>
+          <div style={{
+            marginBottom: '16px',
+            padding: '10px 14px',
+            borderRadius: '10px',
+            fontSize: '0.85rem',
+            fontWeight: 600,
+            ...(message.includes('Failed')
+              ? { backgroundColor: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }
+              : { backgroundColor: '#E8F5EE', color: '#065F46', border: '1px solid #A7F3D0' }
+            ),
+          }}>{message}</div>
         )}
-        
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+          gap: '12px',
+        }}>
           {DIETARY_OPTIONS.map((option) => {
             const isSelected = selected.includes(option.id);
             return (
               <button
                 key={option.id}
                 onClick={() => toggleOption(option.id)}
-                className={`p-4 rounded-xl border-2 text-left transition-all ${
-                  isSelected 
-                    ? 'border-[#E8640C] bg-orange-50/50' 
-                    : 'border-gray-100 hover:border-gray-200 bg-white'
-                }`}
+                style={{
+                  padding: '14px',
+                  borderRadius: '12px',
+                  border: isSelected ? '2px solid #E8640C' : '2px solid #F0EDE8',
+                  backgroundColor: isSelected ? '#FFF5EE' : 'white',
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                  transition: 'all 0.15s ease',
+                }}
               >
-                <div className="flex items-center gap-3 mb-2">
-                  <span className="text-2xl">{option.icon}</span>
-                  <span className="font-bold text-gray-900">{option.label}</span>
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  marginBottom: '6px',
+                }}>
+                  <span style={{ fontSize: '1.5rem' }}>{option.icon}</span>
+                  <span style={{ fontWeight: 700, color: '#1A1208', fontSize: '0.9rem' }}>{option.label}</span>
                 </div>
-                <p className="text-xs text-gray-500 leading-snug">{option.desc}</p>
-                
+                <p style={{
+                  fontSize: '0.75rem',
+                  color: '#9C9189',
+                  lineHeight: 1.4,
+                  margin: 0,
+                }}>{option.desc}</p>
                 {isSelected && (
-                  <div className="mt-3 flex justify-end">
-                    <span className="bg-[#E8640C] text-white text-[10px] px-2 py-0.5 rounded font-bold uppercase tracking-widest">Active</span>
+                  <div style={{ marginTop: '8px', display: 'flex', justifyContent: 'flex-end' }}>
+                    <span style={{
+                      backgroundColor: '#E8640C',
+                      color: 'white',
+                      fontSize: '0.6rem',
+                      fontWeight: 700,
+                      padding: '2px 8px',
+                      borderRadius: '4px',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.08em',
+                    }}>Active</span>
                   </div>
                 )}
               </button>

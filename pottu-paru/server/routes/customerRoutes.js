@@ -103,5 +103,43 @@ router.get('/mood-search', async (req, res, next) => {
     next(error);
   }
 });
+// ═══ AI CONCIERGE CHAT ═════════════════════════════════════
+// Real intelligent assistant powered by Gemini
+router.post('/ai-chat', async (req, res, next) => {
+  try {
+    const { messages } = req.body;
+    
+    if (!messages || !Array.isArray(messages) || messages.length === 0) {
+      return res.status(400).json({ success: false, message: 'Messages array is required' });
+    }
+
+    // Get the latest user message for logging
+    const latestUserMsg = [...messages].reverse().find(m => m.role === 'user');
+
+    // Call Gemini
+    const aiResponse = await gemini.chatWithAssistant(messages);
+
+    // Log query for admin analytics (fire-and-forget)
+    if (latestUserMsg) {
+      db.collection('ai_queries').add({
+        query: latestUserMsg.text,
+        intent: aiResponse.intent,
+        userId: req.user.userId,
+        timestamp: require('firebase-admin').firestore.FieldValue.serverTimestamp(),
+      }).catch(err => console.error('AI query log failed:', err.message));
+    }
+
+    res.json({
+      success: true,
+      data: {
+        reply: aiResponse.reply,
+        intent: aiResponse.intent,
+        suggestions: aiResponse.suggestions,
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+});
 
 module.exports = router;

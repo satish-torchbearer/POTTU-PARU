@@ -29,6 +29,20 @@ const register = async (req, res, next) => {
       });
     }
 
+    let finalRole = role || 'customer';
+    let isActive = true;
+
+    if (finalRole === 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Cannot register as admin through this portal.',
+      });
+    }
+
+    if (finalRole === 'restaurant' || finalRole === 'agent') {
+      isActive = false; // Requires admin approval
+    }
+
     // Create user — passwordHash field stores the plain password,
     // the pre-save hook automatically hashes it
     const user = await User.create({
@@ -36,7 +50,8 @@ const register = async (req, res, next) => {
       email,
       phone,
       passwordHash: password,
-      role: role || 'customer',
+      role: finalRole,
+      isActive,
     });
 
     // Generate tokens
@@ -182,18 +197,15 @@ const logout = async (req, res, next) => {
  */
 const getMe = async (req, res, next) => {
   try {
-    const user = await User.findById(req.user.userId);
-
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: 'User not found.',
-      });
-    }
-
+    // User data is already on req.user from authenticate middleware (from Firestore)
     res.json({
       success: true,
-      user,
+      user: {
+        uid: req.user.uid,
+        email: req.user.email,
+        name: req.user.name,
+        role: req.user.role,
+      },
     });
   } catch (error) {
     next(error);

@@ -3,7 +3,7 @@ import { useCart } from '../../../context/CartContext';
 
 const DIETARY_FILTERS = ['All', 'Veg', 'Non-Veg', 'Jain', 'Vegan'];
 
-const MenuSection = ({ menuByCategory, restaurantId, restaurantName, activeDietary, onDietaryChange }) => {
+const MenuSection = ({ menuByCategory, restaurantId, restaurantName, activeDietary, onDietaryChange, isRestaurantOpen }) => {
   const { addItem, updateQuantity, getItemQuantity } = useCart();
   const [activeTab, setActiveTab] = useState(menuByCategory[0]?.category || '');
   const [showSafeOnly, setShowSafeOnly] = useState(false);
@@ -21,65 +21,160 @@ const MenuSection = ({ menuByCategory, restaurantId, restaurantName, activeDieta
 
   const getDietaryIcon = (tags = []) => {
     if (tags.includes('veg') || tags.includes('jain') || tags.includes('vegan')) {
-      return <div className="w-3 h-3 rounded-full border border-green-600 flex items-center justify-center"><div className="w-1.5 h-1.5 bg-green-600 rounded-full"></div></div>;
+      return (
+        <div style={{
+          width: '14px',
+          height: '14px',
+          borderRadius: '50%',
+          border: '1.5px solid #2D6A4F',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}>
+          <div style={{
+            width: '7px',
+            height: '7px',
+            backgroundColor: '#2D6A4F',
+            borderRadius: '50%',
+          }} />
+        </div>
+      );
     }
     if (tags.includes('non-veg')) {
-      return <div className="w-3 h-3 rounded-full border border-red-600 flex items-center justify-center"><div className="w-1.5 h-1.5 bg-red-600 rounded-full"></div></div>;
+      return (
+        <div style={{
+          width: '14px',
+          height: '14px',
+          borderRadius: '50%',
+          border: '1.5px solid #D62828',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}>
+          <div style={{
+            width: '7px',
+            height: '7px',
+            backgroundColor: '#D62828',
+            borderRadius: '50%',
+          }} />
+        </div>
+      );
     }
     return null;
   };
 
   if (!menuByCategory || menuByCategory.length === 0) {
     return (
-      <div className="py-12 text-center text-gray-500">
+      <div style={{
+        padding: '48px 16px',
+        textAlign: 'center',
+        color: '#9C9189',
+        fontSize: '0.9375rem',
+      }}>
         No menu items found for this filter.
       </div>
     );
   }
 
   return (
-    <div className="mt-8">
-      {/* PART 1: Dietary Filter Bar */}
-      <div className="flex gap-3 overflow-x-auto pb-4 scrollbar-hide mb-2">
-        {DIETARY_FILTERS.map(filter => (
+    <div style={{ marginTop: '24px' }}>
+      {/* Dietary Filter Pills */}
+      <div style={{
+        display: 'flex',
+        gap: '8px',
+        overflowX: 'auto',
+        paddingBottom: '12px',
+        marginBottom: '8px',
+        scrollbarWidth: 'none',
+      }}>
+        {DIETARY_FILTERS.map((filter, idx) => (
           <button
-            key={filter}
+            key={`dietary-${filter}-${idx}`}
             onClick={() => onDietaryChange(filter)}
-            className={`whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-medium border transition-colors ${
-              activeDietary === filter 
-                ? 'bg-brand-primary border-brand-primary text-white shadow-sm' 
-                : 'bg-white border-gray-200 text-gray-700 hover:border-brand-primary hover:text-brand-primary'
-            }`}
+            style={{
+              whiteSpace: 'nowrap',
+              padding: '6px 16px',
+              borderRadius: '9999px',
+              fontSize: '0.875rem',
+              fontWeight: activeDietary === filter ? 600 : 400,
+              border: activeDietary === filter ? 'none' : '1.5px solid #EDE8E0',
+              backgroundColor: activeDietary === filter ? '#E8640C' : 'white',
+              color: activeDietary === filter ? 'white' : '#5C5249',
+              cursor: 'pointer',
+              fontFamily: 'inherit',
+              transition: 'all 0.15s ease',
+              flexShrink: 0,
+              boxShadow: activeDietary === filter ? '0 2px 8px rgba(232,100,12,0.25)' : 'none',
+            }}
           >
             {filter}
           </button>
         ))}
       </div>
-      
-      <div className="flex items-center gap-2 mb-4">
-        <label className="flex items-center gap-2 text-sm font-bold text-gray-700 cursor-pointer">
-          <input 
-            type="checkbox" 
+
+      {/* Safe items toggle */}
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: '8px',
+        marginBottom: '16px',
+      }}>
+        <label style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '8px',
+          fontSize: '0.85rem',
+          fontWeight: 600,
+          color: '#5C5249',
+          cursor: 'pointer',
+        }}>
+          <input
+            type="checkbox"
             checked={showSafeOnly}
             onChange={(e) => setShowSafeOnly(e.target.checked)}
-            className="w-4 h-4 text-brand-primary border-gray-300 rounded focus:ring-brand-primary"
+            style={{ accentColor: '#E8640C', width: '16px', height: '16px' }}
           />
           🛡️ Show safe items only
         </label>
       </div>
 
-      {/* PART 2: Sticky Category Tabs */}
-      <div className="sticky top-16 z-30 bg-[#FAFAF8] py-4 border-b border-gray-200 mb-6">
-        <div className="flex gap-6 overflow-x-auto scrollbar-hide">
-          {menuByCategory.map(({ category }) => (
+      {/* Category Tabs */}
+      <div style={{
+        position: 'sticky',
+        top: '64px',
+        zIndex: 30,
+        backgroundColor: '#FAFAF8',
+        padding: '12px 0',
+        borderBottom: '1px solid #EDE8E0',
+        marginBottom: '24px',
+      }}>
+        <div style={{
+          display: 'flex',
+          gap: '24px',
+          overflowX: 'auto',
+          scrollbarWidth: 'none',
+        }}>
+          {menuByCategory.map(({ category }, idx) => (
             <button
-              key={category}
+              key={`cat-tab-${category}-${idx}`}
               onClick={() => scrollToCategory(category)}
-              className={`whitespace-nowrap pb-2 font-medium text-lg transition-colors border-b-2 ${
-                activeTab === category 
-                  ? 'border-brand-primary text-brand-primary' 
-                  : 'border-transparent text-gray-500 hover:text-gray-900'
-              }`}
+              style={{
+                whiteSpace: 'nowrap',
+                paddingBottom: '8px',
+                fontWeight: activeTab === category ? 700 : 500,
+                fontSize: '1rem',
+                color: activeTab === category ? '#E8640C' : '#9C9189',
+                borderBottom: activeTab === category ? '2px solid #E8640C' : '2px solid transparent',
+                background: 'none',
+                border: 'none',
+                borderBottomWidth: '2px',
+                borderBottomStyle: 'solid',
+                borderBottomColor: activeTab === category ? '#E8640C' : 'transparent',
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+                transition: 'all 0.15s',
+                flexShrink: 0,
+              }}
             >
               {category}
             </button>
@@ -87,86 +182,346 @@ const MenuSection = ({ menuByCategory, restaurantId, restaurantName, activeDieta
         </div>
       </div>
 
-      {/* PART 3: Category Sections */}
-      <div className="space-y-12 pb-24">
-        {menuByCategory.map(({ category, items }) => (
-          <div key={category} id={`category-${category}`} className="scroll-mt-40">
-            <h3 className="text-2xl font-bold text-gray-900 mb-6">{category}</h3>
-            
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {/* Menu Items by Category */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '48px', paddingBottom: '80px' }}>
+        {menuByCategory.map(({ category, items }, idx) => (
+          <div key={`section-${category}-${idx}`} id={`category-${category}`}>
+            <h3 style={{
+              fontSize: '1.375rem',
+              fontWeight: 800,
+              color: '#1A1208',
+              marginBottom: '20px',
+            }}>{category}</h3>
+
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: window.innerWidth >= 768 ? '1fr 1fr' : '1fr',
+              gap: '12px',
+            }}>
               {items.filter(item => !showSafeOnly || item.isSafeForCustomer !== false).map(item => {
-                const qty = getItemQuantity(item._id);
+                const itemId = item.id || item._id;
+                const qty = getItemQuantity(itemId);
                 const isUnsafe = item.isSafeForCustomer === false;
+                
+                // Strict Availability Logic
+                const now = new Date();
+                const scheduledDate = item.availableAfterTime ? new Date(item.availableAfterTime) : null;
+                const isScheduledAvailable = scheduledDate && !isNaN(scheduledDate.getTime()) ? scheduledDate <= now : true;
+                const isStatusAvailable = !item.availabilityStatus || item.availabilityStatus === 'Available' || item.availabilityStatus === 'Active';
+                const isItemAvailable = (item.isAvailable !== false) && isStatusAvailable && isScheduledAvailable;
+                const isAvailable = isItemAvailable;
+                
+                const availabilityText = !isItemAvailable 
+                  ? (item.availabilityStatus === 'Available' || item.availabilityStatus === 'Active' ? 'Currently Unavailable' : (item.availabilityStatus || 'Currently Unavailable')) 
+                  : null;
+
                 return (
-                  <div key={item._id} className={`bg-white rounded-xl shadow-sm border p-4 flex gap-4 transition-all ${isUnsafe ? 'border-red-200 opacity-70 grayscale-[50%]' : 'border-gray-100 hover:shadow-md'}`}>
-                    
-                    {/* Details */}
-                    <div className="flex-1 flex flex-col justify-between">
-                      <div>
-                        <div className="flex items-start justify-between mb-1">
-                          <div className="flex items-center gap-2">
-                            {getDietaryIcon(item.dietaryTags)}
-                            {item.isSignatureDish && (
-                              <span className="bg-yellow-100 text-yellow-800 text-[10px] uppercase font-bold px-1.5 py-0.5 rounded">Chef's Special</span>
-                            )}
-                            {isUnsafe && (
-                              <span className="bg-red-100 text-red-800 text-[10px] uppercase font-bold px-1.5 py-0.5 rounded flex items-center gap-1" title={`Conflicts: ${item.conflictingRestrictions?.join(', ')}`}>
-                                ⚠️ May not suit your diet
-                              </span>
-                            )}
-                          </div>
+                  <div key={item._id} style={{
+                    backgroundColor: 'white',
+                    borderRadius: '14px',
+                    border: isUnsafe ? '1px solid #FECACA' : '1px solid #F0EDE8',
+                    overflow: 'hidden',
+                    opacity: isUnsafe || !isAvailable ? 0.7 : 1,
+                    filter: !isAvailable ? 'grayscale(0.4)' : 'none',
+                    transition: 'box-shadow 0.2s, transform 0.2s',
+                    display: 'flex',
+                    flexDirection: 'row',
+                    position: 'relative',
+                  }}
+                    onMouseEnter={(e) => {
+                      if (!isUnsafe) {
+                        e.currentTarget.style.boxShadow = '0 4px 16px rgba(26,18,8,0.1)';
+                        e.currentTarget.style.transform = 'translateY(-1px)';
+                      }
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.boxShadow = 'none';
+                      e.currentTarget.style.transform = 'translateY(0)';
+                    }}
+                  >
+                    {/* Unavailable Overlay */}
+                    {!isAvailable && (
+                      <div style={{
+                        position: 'absolute',
+                        inset: 0,
+                        backgroundColor: 'rgba(255,255,255,0.4)',
+                        zIndex: 5,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        pointerEvents: 'none',
+                      }}>
+                        <div style={{
+                          backgroundColor: '#1A1208',
+                          color: '#FFF',
+                          padding: '6px 12px',
+                          borderRadius: '8px',
+                          fontSize: '0.75rem',
+                          fontWeight: 800,
+                          boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
+                          textTransform: 'uppercase',
+                        }}>
+                          {availabilityText}
                         </div>
-                        <h4 className="font-bold text-gray-900 text-lg leading-tight mb-1">{item.name}</h4>
-                        <p className="text-sm text-gray-500 line-clamp-2 mb-2 leading-relaxed">
-                          {item.description}
-                        </p>
                       </div>
-                      
-                      <div className="flex items-center gap-3">
-                        <span className="font-bold text-brand-primary">₹{item.price}</span>
-                        {item.carbonEstimate && (
-                          <span className="text-xs text-green-700 bg-green-50 px-1.5 py-0.5 rounded flex items-center gap-1">
-                            🌿 {item.carbonEstimate}g CO₂
-                          </span>
+                    )}
+                    {/* Content Area (Left side) */}
+                    <div style={{
+                      flex: 1,
+                      padding: '14px 16px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      minWidth: 0,
+                    }}>
+                      {/* Smart Promotional Labels */}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px', flexWrap: 'wrap' }}>
+                        {getDietaryIcon(item.dietaryTags)}
+                        {item.isSignatureDish && (
+                          <span style={{
+                            backgroundColor: '#FFF7ED',
+                            color: '#92400E',
+                            fontSize: '0.6rem',
+                            fontWeight: 700,
+                            padding: '2px 6px',
+                            borderRadius: '4px',
+                            textTransform: 'uppercase',
+                          }}>⭐ Chef's Special</span>
+                        )}
+                        {item.isBestSeller && (
+                          <span style={{
+                            backgroundColor: '#FEF3C7',
+                            color: '#92400E',
+                            fontSize: '0.6rem',
+                            fontWeight: 800,
+                            padding: '2px 6px',
+                            borderRadius: '4px',
+                            textTransform: 'uppercase',
+                          }}>🔥 Best Seller</span>
+                        )}
+                        {item.isStudentFavorite && (
+                          <span style={{
+                            backgroundColor: '#E0E7FF',
+                            color: '#3730A3',
+                            fontSize: '0.6rem',
+                            fontWeight: 800,
+                            padding: '2px 6px',
+                            borderRadius: '4px',
+                            textTransform: 'uppercase',
+                          }}>🎓 Student Pick</span>
+                        )}
+                        {item.specialTag && (
+                          <span style={{
+                            backgroundColor: '#FCE7F3',
+                            color: '#9D174D',
+                            fontSize: '0.6rem',
+                            fontWeight: 800,
+                            padding: '2px 6px',
+                            borderRadius: '4px',
+                            textTransform: 'uppercase',
+                          }}>{item.specialTag}</span>
+                        )}
+                      </div>
+
+                      <h4 style={{
+                        fontWeight: 700,
+                        color: '#1A1208',
+                        fontSize: '0.9375rem',
+                        lineHeight: 1.3,
+                        marginBottom: '4px',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}>{item.name}</h4>
+
+                      <p style={{
+                        fontSize: '0.75rem',
+                        color: '#9C9189',
+                        lineHeight: 1.5,
+                        marginBottom: '10px',
+                        flex: 1,
+                        display: '-webkit-box',
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: 'vertical',
+                        overflow: 'hidden',
+                      }}>{item.description}</p>
+
+                      {/* Premium Psychological Pricing */}
+                      <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                          <span style={{
+                            fontWeight: 900,
+                            color: '#E8640C',
+                            fontSize: '1.15rem',
+                            letterSpacing: '-0.01em',
+                          }}>₹{item.offerPrice && item.offerPrice < item.price ? item.offerPrice : item.price}</span>
+                          
+                          {item.offerPrice && item.offerPrice < item.price && (
+                            <>
+                              <span style={{
+                                textDecoration: 'line-through',
+                                color: '#B0A99F',
+                                fontSize: '0.8rem',
+                                fontWeight: 500
+                              }}>₹{item.price}</span>
+                              <span style={{
+                                background: 'linear-gradient(135deg, #059669, #047857)',
+                                color: '#fff',
+                                fontSize: '0.6rem',
+                                fontWeight: 800,
+                                padding: '2px 8px',
+                                borderRadius: '6px',
+                                textTransform: 'uppercase',
+                                letterSpacing: '0.02em',
+                              }}>
+                                {Math.round(((item.price - item.offerPrice) / item.price) * 100)}% OFF
+                              </span>
+                            </>
+                          )}
+                        </div>
+
+                        {/* Savings callout */}
+                        {item.offerPrice && item.offerPrice < item.price && (
+                          <span style={{
+                            fontSize: '0.65rem',
+                            color: '#059669',
+                            fontWeight: 700,
+                          }}>💰 You save ₹{item.price - item.offerPrice}</span>
+                        )}
+
+                        {/* Urgency message */}
+                        {item.urgencyMessage && (
+                          <span style={{
+                            fontSize: '0.6rem',
+                            color: '#DC2626',
+                            fontWeight: 700,
+                            animation: 'pulse 2s ease-in-out infinite',
+                          }}>🔥 {item.urgencyMessage}</span>
                         )}
                       </div>
                     </div>
 
-                    {/* Image & Controls */}
-                    <div className="flex flex-col items-center gap-3">
-                      <div className="w-24 h-24 rounded-xl overflow-hidden shrink-0 shadow-sm border border-gray-100 relative">
-                        <img 
-                          src={item.image} 
-                          alt={item.name} 
-                          className="w-full h-full object-cover"
-                          onError={(e) => { e.target.src = 'https://via.placeholder.com/150?text=No+Image' }}
-                        />
+                    {/* Image & Action Area (Right side) */}
+                    <div style={{
+                      width: '120px',
+                      padding: '12px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '8px',
+                      flexShrink: 0,
+                    }}>
+                      <div style={{
+                        width: '88px',
+                        height: '88px',
+                        backgroundColor: '#F8F5F0',
+                        borderRadius: '12px',
+                        overflow: 'hidden',
+                        border: '1px solid #F0EDE8',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        position: 'relative',
+                      }}>
+                        {item.image ? (
+                          <img src={item.image} alt={item.name} style={{
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'cover',
+                          }} />
+                        ) : (
+                          <span style={{ fontSize: '2rem' }}>🍲</span>
+                        )}
+                        {/* Discount overlay on image */}
+                        {item.offerPrice && item.offerPrice < item.price && (
+                          <div style={{
+                            position: 'absolute',
+                            bottom: 0,
+                            left: 0,
+                            right: 0,
+                            background: 'linear-gradient(135deg, #059669, #047857)',
+                            color: '#fff',
+                            fontSize: '0.6rem',
+                            fontWeight: 800,
+                            textAlign: 'center',
+                            padding: '3px 0',
+                            textTransform: 'uppercase',
+                          }}>
+                            {Math.round(((item.price - item.offerPrice) / item.price) * 100)}% OFF
+                          </div>
+                        )}
                       </div>
-                      
-                      <div className="w-24 relative h-8">
-                        {qty > 0 ? (
-                          <div className="absolute inset-0 bg-white border border-brand-primary rounded-lg flex items-center justify-between overflow-hidden shadow-sm animate-fade-in">
-                            <button 
+
+                      <div style={{ width: '100%' }}>
+                        {qty > 0 && isAvailable ? (
+                          <div style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            backgroundColor: '#FFF0E6',
+                            border: '1.5px solid #E8640C',
+                            borderRadius: '8px',
+                            height: '32px',
+                            overflow: 'hidden',
+                          }}>
+                            <button
                               onClick={() => updateQuantity(item._id, qty - 1)}
-                              className="w-8 h-full flex items-center justify-center text-brand-primary hover:bg-brand-light transition-colors font-bold text-lg"
-                            >-</button>
-                            <span className="font-bold text-brand-primary text-sm">{qty}</span>
-                            <button 
+                              style={{
+                                width: '28px',
+                                height: '100%',
+                                border: 'none',
+                                backgroundColor: 'transparent',
+                                color: '#E8640C',
+                                fontWeight: 700,
+                                fontSize: '1rem',
+                                cursor: 'pointer',
+                                fontFamily: 'inherit',
+                              }}
+                            >−</button>
+                            <span style={{
+                              fontWeight: 700,
+                              color: '#E8640C',
+                              fontSize: '0.85rem',
+                            }}>{qty}</span>
+                            <button
                               onClick={() => updateQuantity(item._id, qty + 1)}
-                              className="w-8 h-full flex items-center justify-center text-brand-primary hover:bg-brand-light transition-colors font-bold text-lg"
+                              style={{
+                                width: '28px',
+                                height: '100%',
+                                border: 'none',
+                                backgroundColor: 'transparent',
+                                color: '#E8640C',
+                                fontWeight: 700,
+                                fontSize: '1rem',
+                                cursor: 'pointer',
+                                fontFamily: 'inherit',
+                              }}
                             >+</button>
                           </div>
                         ) : (
-                          <button 
-                            onClick={() => addItem(item, restaurantId, restaurantName)}
-                            className="absolute inset-0 w-full h-full bg-brand-light text-brand-primary font-bold rounded-lg border border-brand-light hover:bg-brand-primary hover:text-white transition-colors uppercase tracking-wider text-sm shadow-sm"
-                          >
-                            Add
-                          </button>
+                          <button
+                            onClick={() => isAvailable && addItem(item, restaurantId, restaurantName)}
+                            disabled={!isAvailable}
+                            style={{
+                              width: '100%',
+                              height: '34px',
+                              backgroundColor: isAvailable ? '#E8640C' : '#9CA3AF',
+                              color: 'white',
+                              fontWeight: 800,
+                              borderRadius: '8px',
+                              border: 'none',
+                              cursor: isAvailable ? 'pointer' : 'not-allowed',
+                              fontSize: '0.7rem',
+                              textTransform: 'uppercase',
+                              letterSpacing: '0.08em',
+                              fontFamily: 'inherit',
+                              boxShadow: isAvailable ? '0 2px 8px rgba(232,100,12,0.25)' : 'none',
+                              transition: 'all 0.15s',
+                            }}
+                          >{!isRestaurantOpen ? 'Pre-order' : (isAvailable ? 'Order Now' : 'Out')}</button>
                         )}
                       </div>
                     </div>
-                    
                   </div>
                 );
               })}

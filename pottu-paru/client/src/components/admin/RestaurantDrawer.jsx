@@ -7,77 +7,94 @@ const RestaurantDrawer = ({ restaurant, onClose, onApprove, onSuspend, onReactiv
 
   return (
     <>
-      <div className="fixed inset-0 bg-black/40 z-40 transition-opacity" onClick={onClose}></div>
-      <div className="fixed inset-y-0 right-0 w-full md:w-[480px] bg-white shadow-2xl z-50 transform transition-transform duration-300 ease-in-out flex flex-col">
+      {/* Backdrop */}
+      <div 
+        onClick={onClose}
+        style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.4)', zIndex: 40, backdropFilter: 'blur(2px)' }} 
+      />
+      
+      {/* Drawer */}
+      <div style={{
+        position: 'fixed', top: 0, right: 0, bottom: 0, width: '480px', maxWidth: '100%',
+        backgroundColor: '#FFFFFF', boxShadow: '-10px 0 40px rgba(0,0,0,0.1)', zIndex: 50,
+        display: 'flex', flexDirection: 'column', transition: 'transform 0.3s ease'
+      }}>
         
         {/* Header */}
-        <div className="p-6 border-b border-gray-100 flex justify-between items-start bg-gray-50">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <h2 className="text-2xl font-extrabold text-[#1A1208]">{restaurant.name}</h2>
-              {restaurant.isApproved ? (
-                restaurant.isActive ? 
-                  <span className="bg-green-100 text-green-700 text-[10px] font-bold px-2 py-0.5 rounded uppercase">Active</span> :
-                  <span className="bg-red-100 text-red-700 text-[10px] font-bold px-2 py-0.5 rounded uppercase">Suspended</span>
+        <div style={{ padding: '24px', borderBottom: '1px solid #E5E7EB', backgroundColor: '#F9FAFB', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <div style={{ flex: 1, paddingRight: '16px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
+              <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800, color: '#111827', lineHeight: 1.2 }}>{restaurant.name}</h2>
+              {restaurant.isSuspended ? (
+                <span style={{ backgroundColor: '#FEE2E2', color: '#B91C1C', fontSize: '0.6875rem', fontWeight: 800, padding: '2px 8px', borderRadius: '4px', textTransform: 'uppercase' }}>Suspended</span>
+              ) : restaurant.isApproved ? (
+                <span style={{ backgroundColor: '#D1FAE5', color: '#047857', fontSize: '0.6875rem', fontWeight: 800, padding: '2px 8px', borderRadius: '4px', textTransform: 'uppercase' }}>Active</span>
               ) : (
-                <span className="bg-amber-100 text-amber-700 text-[10px] font-bold px-2 py-0.5 rounded uppercase">Pending Approval</span>
+                <span style={{ backgroundColor: '#FEF3C7', color: '#B45309', fontSize: '0.6875rem', fontWeight: 800, padding: '2px 8px', borderRadius: '4px', textTransform: 'uppercase' }}>Pending</span>
               )}
             </div>
-            <p className="text-gray-500 text-sm">{restaurant.address?.street}, {restaurant.address?.city}</p>
+            <p style={{ margin: 0, color: '#6B7280', fontSize: '0.875rem', fontWeight: 500 }}>
+              {typeof restaurant.address === 'string' ? restaurant.address : `${restaurant.address?.street || ''}, ${restaurant.address?.city || ''}`}
+            </p>
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-900 text-2xl font-bold leading-none">&times;</button>
+          <button 
+            onClick={onClose} 
+            style={{ background: 'none', border: 'none', fontSize: '1.75rem', fontWeight: 700, color: '#9CA3AF', cursor: 'pointer', lineHeight: 1, padding: '4px' }}
+          >
+            &times;
+          </button>
         </div>
 
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-8 custom-scrollbar">
+        {/* Content (Scrollable) */}
+        <div style={{ flex: 1, overflowY: 'auto', padding: '24px', display: 'flex', flexDirection: 'column', gap: '32px' }}>
           
           {/* Owner Info */}
           <div>
-            <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">Owner Information</h3>
-            <div className="bg-gray-50 p-4 rounded-xl border border-gray-100">
-              <div className="font-bold text-gray-900 mb-1">{restaurant.ownerId?.name || 'N/A'}</div>
-              <div className="text-sm text-gray-600 flex justify-between">
-                <span>✉️ {restaurant.ownerId?.email}</span>
-                <span>📞 {restaurant.ownerId?.phone}</span>
+            <h3 style={{ margin: '0 0 12px 0', fontSize: '0.75rem', fontWeight: 800, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Owner Information</h3>
+            <div style={{ backgroundColor: '#F9FAFB', padding: '16px', borderRadius: '12px', border: '1px solid #E5E7EB' }}>
+              <div style={{ fontWeight: 700, color: '#111827', marginBottom: '8px' }}>{restaurant.ownerId?.name || 'N/A'}</div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', fontSize: '0.875rem', color: '#4B5563' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>✉️ {restaurant.ownerId?.email || 'N/A'}</span>
+                <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>📞 {restaurant.ownerId?.phone || 'N/A'}</span>
               </div>
             </div>
           </div>
 
           {/* Stats */}
           <div>
-            <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">Performance Stats</h3>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="border border-gray-200 p-4 rounded-xl">
-                <div className="text-xs text-gray-500 font-bold mb-1">Total Orders</div>
-                <div className="text-xl font-extrabold text-[#1A1208]">{stats?.totalOrders || 0}</div>
+            <h3 style={{ margin: '0 0 12px 0', fontSize: '0.75rem', fontWeight: 800, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Performance Stats</h3>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+              <div style={{ border: '1px solid #E5E7EB', padding: '16px', borderRadius: '12px' }}>
+                <div style={{ fontSize: '0.75rem', color: '#6B7280', fontWeight: 700, marginBottom: '4px' }}>Total Orders</div>
+                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#111827' }}>{stats?.totalOrders || 0}</div>
               </div>
-              <div className="border border-gray-200 p-4 rounded-xl">
-                <div className="text-xs text-gray-500 font-bold mb-1">Total Revenue</div>
-                <div className="text-xl font-extrabold text-[#1A1208]">₹{stats?.totalRevenue?.toLocaleString() || 0}</div>
+              <div style={{ border: '1px solid #E5E7EB', padding: '16px', borderRadius: '12px' }}>
+                <div style={{ fontSize: '0.75rem', color: '#6B7280', fontWeight: 700, marginBottom: '4px' }}>Total Revenue</div>
+                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#111827' }}>₹{stats?.totalRevenue?.toLocaleString() || 0}</div>
               </div>
-              <div className="border border-gray-200 p-4 rounded-xl col-span-2 bg-orange-50">
-                <div className="text-xs text-orange-800 font-bold mb-1">Commission Paid to Platform</div>
-                <div className="text-2xl font-extrabold text-[#E8640C]">₹{stats?.commissionPaid?.toLocaleString() || 0}</div>
-                <div className="text-[10px] text-orange-600 font-bold mt-1">Current Rate: {restaurant.commissionRate || 15}%</div>
+              <div style={{ border: '1px solid #FFEDD5', padding: '16px', borderRadius: '12px', gridColumn: '1 / -1', backgroundColor: '#FFF7ED' }}>
+                <div style={{ fontSize: '0.75rem', color: '#9A3412', fontWeight: 800, marginBottom: '4px' }}>Commission Paid to Platform</div>
+                <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#EA580C' }}>₹{stats?.commissionPaid?.toLocaleString() || 0}</div>
+                <div style={{ fontSize: '0.6875rem', color: '#C2410C', fontWeight: 800, marginTop: '4px' }}>Current Rate: {restaurant.commissionRate || 15}%</div>
               </div>
             </div>
           </div>
 
           {/* Trust Features */}
           <div>
-            <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">Trust & Profile Features</h3>
-            <div className="space-y-2">
-              <div className="flex justify-between items-center p-3 border border-gray-100 rounded-lg">
-                <span className="text-sm font-bold text-gray-700">Kitchen Cam</span>
-                {restaurant.kitchenCamUrl ? <span className="text-green-600 text-sm font-bold">Configured ✅</span> : <span className="text-gray-400 text-sm font-bold">Not Setup ❌</span>}
+            <h3 style={{ margin: '0 0 12px 0', fontSize: '0.75rem', fontWeight: 800, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Trust & Profile Features</h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', border: '1px solid #E5E7EB', borderRadius: '8px' }}>
+                <span style={{ fontSize: '0.875rem', fontWeight: 700, color: '#374151' }}>Kitchen Cam</span>
+                {restaurant.kitchenCamUrl ? <span style={{ color: '#059669', fontSize: '0.875rem', fontWeight: 800 }}>Configured ✅</span> : <span style={{ color: '#9CA3AF', fontSize: '0.875rem', fontWeight: 800 }}>Not Setup ❌</span>}
               </div>
-              <div className="flex justify-between items-center p-3 border border-gray-100 rounded-lg">
-                <span className="text-sm font-bold text-gray-700">Chef Profile</span>
-                {restaurant.chefProfile?.name ? <span className="text-green-600 text-sm font-bold">Configured ✅</span> : <span className="text-gray-400 text-sm font-bold">Not Setup ❌</span>}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', border: '1px solid #E5E7EB', borderRadius: '8px' }}>
+                <span style={{ fontSize: '0.875rem', fontWeight: 700, color: '#374151' }}>Chef Profile</span>
+                {restaurant.chefProfile?.name ? <span style={{ color: '#059669', fontSize: '0.875rem', fontWeight: 800 }}>Configured ✅</span> : <span style={{ color: '#9CA3AF', fontSize: '0.875rem', fontWeight: 800 }}>Not Setup ❌</span>}
               </div>
-              <div className="flex justify-between items-center p-3 border border-gray-100 rounded-lg">
-                <span className="text-sm font-bold text-gray-700">Green Badge</span>
-                {restaurant.hasGreenBadge ? <span className="text-green-600 text-sm font-bold">Awarded 🌱</span> : <span className="text-gray-400 text-sm font-bold">None</span>}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', border: '1px solid #E5E7EB', borderRadius: '8px' }}>
+                <span style={{ fontSize: '0.875rem', fontWeight: 700, color: '#374151' }}>Green Badge</span>
+                {restaurant.hasGreenBadge ? <span style={{ color: '#059669', fontSize: '0.875rem', fontWeight: 800 }}>Awarded 🌱</span> : <span style={{ color: '#9CA3AF', fontSize: '0.875rem', fontWeight: 800 }}>None</span>}
               </div>
             </div>
           </div>
@@ -85,19 +102,19 @@ const RestaurantDrawer = ({ restaurant, onClose, onApprove, onSuspend, onReactiv
         </div>
 
         {/* Actions Footer */}
-        <div className="p-6 border-t border-gray-100 bg-gray-50 space-y-3">
-          {!restaurant.isApproved && (
-            <button onClick={() => onApprove(restaurant._id)} className="w-full bg-[#E8640C] text-white font-bold py-3 rounded-xl shadow-md hover:bg-orange-600 transition-colors">
+        <div style={{ padding: '24px', borderTop: '1px solid #E5E7EB', backgroundColor: '#F9FAFB', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {!restaurant.isApproved && !restaurant.isSuspended && (
+            <button onClick={() => onApprove(restaurant._id)} style={{ width: '100%', backgroundColor: '#EA580C', color: '#FFFFFF', fontWeight: 800, padding: '12px', borderRadius: '8px', border: 'none', cursor: 'pointer', transition: 'all 0.2s', boxShadow: '0 2px 4px rgba(234, 88, 12, 0.2)' }}>
               Approve Restaurant
             </button>
           )}
-          {restaurant.isApproved && restaurant.isActive && (
-            <button onClick={() => onSuspend(restaurant._id)} className="w-full bg-red-100 text-red-700 font-bold py-3 rounded-xl hover:bg-red-200 transition-colors">
+          {restaurant.isApproved && !restaurant.isSuspended && (
+            <button onClick={() => onSuspend(restaurant._id)} style={{ width: '100%', backgroundColor: '#FEE2E2', color: '#B91C1C', fontWeight: 800, padding: '12px', borderRadius: '8px', border: 'none', cursor: 'pointer', transition: 'all 0.2s' }}>
               Suspend Restaurant
             </button>
           )}
-          {restaurant.isApproved && !restaurant.isActive && (
-            <button onClick={() => onReactivate(restaurant._id)} className="w-full bg-green-600 text-white font-bold py-3 rounded-xl shadow-md hover:bg-green-700 transition-colors">
+          {restaurant.isSuspended && (
+            <button onClick={() => onReactivate?.(restaurant._id)} style={{ width: '100%', backgroundColor: '#059669', color: '#FFFFFF', fontWeight: 800, padding: '12px', borderRadius: '8px', border: 'none', cursor: 'pointer', transition: 'all 0.2s', boxShadow: '0 2px 4px rgba(5, 150, 105, 0.2)' }}>
               Reactivate Restaurant
             </button>
           )}

@@ -1,94 +1,175 @@
 import React, { useState, useEffect } from 'react';
-import api from '../../../utils/api';
+import { db } from '../../../firebase/config';
+import { collection, query, where, getDocs, updateDoc, doc } from 'firebase/firestore';
 import BanModal from '../../../components/admin/BanModal';
+import { useToast } from '../../../components/shared/Toast';
 
 const AdminUsersPage = () => {
+  const [allUsers, setAllUsers] = useState([]);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('all');
   const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('all');
   
   const [isBanModalOpen, setBanModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
+  const toast = useToast();
 
   const fetchUsers = async () => {
     setLoading(true);
     try {
-      const statusParam = activeTab === 'all' ? '' : `status=${activeTab}&`;
-      const searchParam = search ? `search=${search}&` : '';
-      const res = await api.get(`/admin/users?${statusParam}${searchParam}limit=50`);
-      if (res.data.success) {
-        setUsers(res.data.data);
-      }
+      const q = query(collection(db, 'users'), where('role', '==', 'customer'));
+      const snap = await getDocs(q);
+      const list = snap.docs.map(d => ({ _id: d.id, ...d.data() }));
+      setAllUsers(list);
     } catch (error) {
       console.error('Failed to fetch users', error);
+      toast.error('Failed to load users');
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchUsers();
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [activeTab, search]);
+    fetchUsers();
+  }, []);
 
-  const openBanModal = (user) => {
-    setSelectedUser(user);
-    setBanModalOpen(true);
-  };
+  useEffect(() => {
+    let filtered = [...allUsers];
+    if (search.trim()) {
+      const s = search.toLowerCase();
+      filtered = filtered.filter(u => 
+        (u.name || '').toLowerCase().includes(s) || 
+        (u.email || '').toLowerCase().includes(s) ||
+        (u.phone || '').includes(s)
+      );
+    }
+
+    if (filter === 'active') {
+      filtered = filtered.filter(u => u.isActive !== false && !u.isSuspended);
+    } else if (filter === 'banned') {
+      filtered = filtered.filter(u => u.isActive === false || u.isSuspended);
+    }
+    
+    setUsers(filtered);
+  }, [search, filter, allUsers]);
 
   const handleBan = async (reason) => {
-    if (!selectedUser) return;
     try {
-      await api.patch(`/admin/users/${selectedUser._id}/ban`, { reason });
+      await updateDoc(doc(db, 'users', selectedUser._id), { 
+        isActive: false, isSuspended: true, suspendReason: reason 
+      });
+      toast.success('User suspended successfully');
       setBanModalOpen(false);
       fetchUsers();
     } catch (error) {
-      alert('Failed to suspend user');
+      toast.error('Failed to suspend user');
     }
   };
 
   const handleUnban = async (id) => {
-    if(!window.confirm('Reactivate this user?')) return;
+    if (!window.confirm('Reactivate this user account?')) return;
     try {
-      await api.patch(`/admin/users/${id}/unban`);
+      await updateDoc(doc(db, 'users', id), { 
+        isActive: true, isSuspended: false 
+      });
+      toast.success('User reactivated');
       fetchUsers();
     } catch (error) {
-      alert('Failed to reactivate user');
+      toast.error('Failed to reactivate user');
     }
   };
 
-  const handleAwardCoins = async (id) => {
-    const amount = window.prompt('Enter amount of coins to award:');
-    if (!amount || isNaN(amount)) return;
-    const reason = window.prompt('Enter reason for bonus:');
-    try {
-      await api.patch(`/admin/users/${id}/award-coins`, { amount: Number(amount), reason });
-      fetchUsers();
-      alert(`Awarded ${amount} coins!`);
-    } catch (error) {
-      alert('Failed to award coins');
-    }
-  };
+  if (loading) return (
+    <div style={{ padding: '64px 24px', textAlign: 'center', color: '#6B7280', fontSize: '0.875rem', fontWeight: 500 }}>
+      Loading Users...
+    </div>
+  );
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-[1600px] mx-auto">
-      <div className="mb-8 border-b border-gray-200 pb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-extrabold text-[#1A1208] mb-2 flex items-center gap-3">
-            <span className="text-[#E8640C]">👥</span> User Management
-          </h1>
-          <p className="text-gray-600">Manage customers, view profiles, and handle moderation.</p>
+    <div className="w-full pb-8">
+      
+      {/* Header */}
+      <div style={{ marginBottom: 32 }}>
+        <h1 style={{ fontSize: '1.875rem', fontWeight: 800, color: '#111827', margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: 12 }}>
+          <span style={{ fontSize: '1.5rem', color: '#6366F1' }}>👥</span> User Management
+        </h1>
+        <p style={{ margin: 0, color: '#6B7280', fontSize: '0.9375rem' }}>
+          Manage customers, view profiles, and handle moderation.
+        </p>
+      </div>
+
+      {/* Filters and Search */}
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: '16px',
+        marginBottom: '20px',
+        flexWrap: 'wrap'
+      }}>
+        {/* Search input */}
+        <div style={{
+          position: 'relative',
+          flex: '1',
+          minWidth: '240px',
+          maxWidth: '480px'
+        }}>
+          <span style={{
+            position: 'absolute',
+            left: '12px',
+            top: '50%',
+            transform: 'translateY(-50%)',
+            color: '#9C9189',
+            fontSize: '1rem'
+          }}>🔍</span>
+          <input
+            type="text"
+            placeholder="Search by name, email, or phone..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={{
+              width: '100%',
+              padding: '10px 16px 10px 40px',
+              border: '1.5px solid #EDE8E0',
+              borderRadius: '10px',
+              fontSize: '0.875rem',
+              color: '#1A1208',
+              outline: 'none',
+              backgroundColor: 'white',
+              boxSizing: 'border-box'
+            }}
+          />
         </div>
-        
-        <div className="flex bg-gray-100 p-1 rounded-xl w-full md:w-auto">
-          {['all', 'active', 'banned'].map(tab => (
+
+        {/* Filter tabs */}
+        <div style={{
+          display: 'flex',
+          gap: '4px',
+          backgroundColor: '#F0EDE8',
+          borderRadius: '10px',
+          padding: '4px',
+          flexShrink: 0
+        }}>
+          {['All', 'Active', 'Banned'].map(tab => (
             <button
               key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`flex-1 md:px-6 py-2 rounded-lg text-sm font-bold capitalize transition-colors ${activeTab === tab ? 'bg-white text-[#1A1208] shadow-sm' : 'text-gray-500 hover:text-gray-800'}`}
+              onClick={() => setFilter(tab.toLowerCase())}
+              style={{
+                padding: '7px 18px',
+                borderRadius: '7px',
+                border: 'none',
+                cursor: 'pointer',
+                fontSize: '0.8rem',
+                fontWeight: filter === tab.toLowerCase() ? 600 : 400,
+                backgroundColor: filter === tab.toLowerCase()
+                  ? 'white' : 'transparent',
+                color: filter === tab.toLowerCase()
+                  ? '#1A1208' : '#9C9189',
+                boxShadow: filter === tab.toLowerCase()
+                  ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+                transition: 'all 0.15s ease'
+              }}
             >
               {tab}
             </button>
@@ -96,90 +177,143 @@ const AdminUsersPage = () => {
         </div>
       </div>
 
-      <div className="mb-6 flex gap-4">
-        <div className="flex-1 relative">
-          <input 
-            type="text" 
-            placeholder="Search by name, email, or phone..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-3 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#E8640C] focus:border-transparent"
-          />
-          <span className="absolute left-4 top-3.5 text-gray-400">🔍</span>
-        </div>
-      </div>
-
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-gray-50 text-gray-500 text-xs uppercase tracking-wider font-bold">
-                <th className="px-6 py-4 border-b border-gray-200">Customer</th>
-                <th className="px-6 py-4 border-b border-gray-200">Contact</th>
-                <th className="px-6 py-4 border-b border-gray-200">Dietary Profile</th>
-                <th className="px-6 py-4 border-b border-gray-200">Coins</th>
-                <th className="px-6 py-4 border-b border-gray-200">Status</th>
-                <th className="px-6 py-4 border-b border-gray-200 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100 text-sm">
-              {loading ? (
-                <tr><td colSpan="6" className="px-6 py-8 text-center text-gray-500">Loading data...</td></tr>
-              ) : users.length === 0 ? (
-                <tr><td colSpan="6" className="px-6 py-8 text-center text-gray-500">No users found.</td></tr>
+      {/* Table */}
+      <div style={{
+        width: '100%',
+        overflowX: 'auto',
+        borderRadius: '12px',
+        border: '1px solid #EDE8E0',
+        backgroundColor: 'white'
+      }}>
+        <table style={{
+          width: '100%',
+          minWidth: '800px',
+          borderCollapse: 'collapse'
+        }}>
+          <thead>
+            <tr style={{
+              backgroundColor: '#F8F5F0',
+              borderBottom: '1px solid #EDE8E0'
+            }}>
+              <th style={{ padding: '12px 16px',
+                textAlign: 'left', fontSize: '0.75rem',
+                fontWeight: 600, color: '#9C9189',
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                whiteSpace: 'nowrap' }}>
+                Customer
+              </th>
+              <th style={{ padding: '12px 16px',
+                textAlign: 'left', fontSize: '0.75rem',
+                fontWeight: 600, color: '#9C9189',
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                whiteSpace: 'nowrap' }}>
+                Contact
+              </th>
+              <th style={{ padding: '12px 16px',
+                textAlign: 'left', fontSize: '0.75rem',
+                fontWeight: 600, color: '#9C9189',
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                whiteSpace: 'nowrap' }}>
+                Dietary Profile
+              </th>
+              <th style={{ padding: '12px 16px',
+                textAlign: 'left', fontSize: '0.75rem',
+                fontWeight: 600, color: '#9C9189',
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                whiteSpace: 'nowrap' }}>
+                Status
+              </th>
+              <th style={{ padding: '12px 16px',
+                textAlign: 'right', fontSize: '0.75rem',
+                fontWeight: 600, color: '#9C9189',
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                whiteSpace: 'nowrap' }}>
+                Actions
+              </th>
+            </tr>
+          </thead>
+            <tbody>
+              {users.length === 0 ? (
+                <tr>
+                  <td colSpan="5" style={{ padding: '48px', textAlign: 'center' }}>
+                    <div style={{ fontSize: '2rem', marginBottom: '16px' }}>👥</div>
+                    <div style={{ color: '#9C9189', fontWeight: 600 }}>No users found matching your criteria.</div>
+                  </td>
+                </tr>
               ) : (
-                users.map(u => (
-                  <tr key={u._id} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center font-bold">
-                          {u.name.charAt(0).toUpperCase()}
+                users.map((u, i) => {
+                  const isActive = u.isActive !== false && !u.isSuspended;
+                  return (
+                  <tr key={u._id} style={{
+                    borderBottom: i < users.length - 1 ? '1px solid #F0EDE8' : 'none',
+                    transition: 'background 0.15s'
+                  }}>
+                    <td style={{ padding: '14px 16px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                        <div style={{ width: 36, height: 36, borderRadius: '50%', backgroundColor: '#F8F5F0', color: '#E8640C', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '0.9rem', flexShrink: 0, border: '1px solid #EDE8E0' }}>
+                          {(u.name || 'U').charAt(0).toUpperCase()}
                         </div>
                         <div>
-                          <div className="font-bold text-gray-900">{u.name}</div>
-                          <div className="text-gray-400 text-xs">Joined {new Date(u.createdAt).toLocaleDateString()}</div>
+                          <div style={{ fontWeight: 600, color: '#111827', fontSize: '0.875rem' }}>{u.name || 'Unnamed User'}</div>
+                          <div style={{ fontSize: '0.75rem', color: '#9C9189' }}>Joined {u.createdAt?.toDate ? u.createdAt.toDate().toLocaleDateString() : 'Unknown'}</div>
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-4">
-                      <div className="text-gray-700">{u.email}</div>
-                      <div className="text-gray-500 text-xs">{u.phone}</div>
+                    <td style={{ padding: '14px 16px' }}>
+                      <div style={{ fontSize: '0.875rem', color: '#1A1208', fontWeight: 500 }}>{u.phone || '—'}</div>
+                      <div style={{ fontSize: '0.75rem', color: '#9C9189' }}>{u.email || '—'}</div>
                     </td>
-                    <td className="px-6 py-4">
-                      <div className="flex flex-wrap gap-1">
-                        {u.dietaryProfile?.length > 0 ? u.dietaryProfile.map(tag => (
-                          <span key={tag} className="bg-gray-100 text-gray-600 text-[10px] px-2 py-0.5 rounded-full font-bold">{tag}</span>
-                        )) : <span className="text-gray-400 text-xs italic">None</span>}
+                    <td style={{ padding: '14px 16px' }}>
+                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                        {u.dietaryPreferences?.length > 0 ? u.dietaryPreferences.map((pref, idx) => (
+                          <span key={idx} style={{ backgroundColor: '#F0EDE8', color: '#5C5249', padding: '2px 8px', borderRadius: '4px', fontSize: '0.7rem', fontWeight: 600 }}>
+                            {pref}
+                          </span>
+                        )) : <span style={{ color: '#9C9189', fontSize: '0.75rem' }}>None Set</span>}
                       </div>
                     </td>
-                    <td className="px-6 py-4 font-bold text-yellow-600 flex items-center gap-1 mt-2">
-                      <span>🪙</span> {u.loyaltyCoins}
+                    <td style={{ padding: '14px 16px' }}>
+                      <span style={{
+                        padding: '4px 10px',
+                        borderRadius: '9999px',
+                        fontSize: '0.75rem',
+                        fontWeight: 600,
+                        backgroundColor: isActive ? '#E8F5EE' : '#FEE2E2',
+                        color: isActive ? '#2D6A4F' : '#991B1B'
+                      }}>
+                        {isActive ? 'Active' : 'Suspended'}
+                      </span>
                     </td>
-                    <td className="px-6 py-4">
-                      {u.isActive ? 
-                        <span className="bg-green-50 text-green-700 border border-green-200 px-2 py-1 rounded-md font-bold text-xs">Active</span> :
-                        <span className="bg-red-50 text-red-700 border border-red-200 px-2 py-1 rounded-md font-bold text-xs">Banned</span>
-                      }
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <div className="flex justify-end gap-2">
-                        <button onClick={() => handleAwardCoins(u._id)} className="px-2 py-1 bg-yellow-50 text-yellow-700 rounded text-xs font-bold hover:bg-yellow-100 border border-yellow-200" title="Award Coins">🪙 +</button>
-                        {u.isActive ? (
-                          <button onClick={() => openBanModal(u)} className="px-2 py-1 bg-red-50 text-red-700 rounded text-xs font-bold hover:bg-red-100 border border-red-200">Suspend</button>
-                        ) : (
-                          <button onClick={() => handleUnban(u._id)} className="px-2 py-1 bg-green-50 text-green-700 rounded text-xs font-bold hover:bg-green-100 border border-green-200">Reactivate</button>
-                        )}
-                      </div>
+                    <td style={{ padding: '14px 16px', textAlign: 'right' }}>
+                      {isActive ? (
+                        <button 
+                          onClick={() => { setSelectedUser(u); setBanModalOpen(true); }}
+                          style={{ padding: '6px 14px', backgroundColor: 'transparent', color: '#D62828', border: '1.5px solid #D62828', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}
+                        >
+                          Suspend
+                        </button>
+                      ) : (
+                        <button 
+                          onClick={() => handleUnban(u._id)}
+                          style={{ padding: '6px 14px', backgroundColor: 'transparent', color: '#059669', border: '1.5px solid #059669', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}
+                        >
+                          Reactivate
+                        </button>
+                      )}
                     </td>
                   </tr>
-                ))
+                )})
               )}
             </tbody>
           </table>
         </div>
-      </div>
 
-      <BanModal 
+        <BanModal 
         isOpen={isBanModalOpen} 
         onClose={() => setBanModalOpen(false)} 
         onConfirm={handleBan} 

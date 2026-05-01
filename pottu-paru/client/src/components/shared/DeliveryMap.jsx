@@ -1,122 +1,313 @@
-import React, { useCallback, useState } from 'react';
-import { GoogleMap, useJsApiLoader, Marker, DirectionsRenderer } from '@react-google-maps/api';
+import React, { useEffect, useRef } from 'react';
+import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
+import 'leaflet/dist/leaflet.css';
+import L from 'leaflet';
 
-const mapContainerStyle = {
-  width: '100%',
-  height: '380px',
-  borderRadius: '0.75rem',
+// Fix Leaflet default icon issue
+delete L.Icon.Default.prototype._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon-2x.png',
+  iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
+});
+
+// Custom marker icons
+const createColoredIcon = (color, emoji) => new L.DivIcon({
+  html: `<div style="
+    background:${color};
+    width:32px;height:32px;
+    border-radius:50%;
+    border:3px solid white;
+    box-shadow:0 2px 10px rgba(0,0,0,0.3);
+    display:flex;align-items:center;justify-content:center;
+    font-size:14px;
+  ">${emoji}</div>`,
+  iconSize: [38, 38],
+  iconAnchor: [19, 19],
+  popupAnchor: [0, -20],
+  className: '',
+});
+
+const restaurantIcon = createColoredIcon('#E8640C', '🏪');
+const customerIcon = createColoredIcon('#2D6A4F', '📍');
+
+// ISSUE 3 FIX: Dynamic vehicle icon mapping
+const VEHICLE_ICON_MAP = {
+  walk:    { emoji: '🚶', label: 'Walking' },
+  walking: { emoji: '🚶', label: 'Walking' },
+  foot:    { emoji: '🚶', label: 'Walking' },
+  bicycle: { emoji: '🚲', label: 'Bicycle' },
+  cycle:   { emoji: '🚲', label: 'Bicycle' },
+  bike:    { emoji: '🏍️', label: 'Bike' },
+  scooter: { emoji: '🛵', label: 'Scooter' },
+  car:     { emoji: '🚗', label: 'Car' },
+  ev:      { emoji: '⚡', label: 'EV' },
+  default: { emoji: '🏍️', label: 'Delivery Agent' },
 };
 
-// Default center (placeholder, should be overwritten by fitBounds)
-const defaultCenter = { lat: 12.9716, lng: 77.5946 };
+const getVehicleIcon = (vehicleType) => {
+  const key = (vehicleType || '').toLowerCase().trim();
+  return VEHICLE_ICON_MAP[key] || VEHICLE_ICON_MAP.default;
+};
 
-const DeliveryMap = ({ restaurantCoords, customerCoords, agentCoords, showRoute = false }) => {
-  const { isLoaded } = useJsApiLoader({
-    id: 'google-map-script',
-    googleMapsApiKey: process.env.REACT_APP_GOOGLE_MAPS_API_KEY || ''
-  });
+const createAgentIcon = (vehicleType) => {
+  const { emoji } = getVehicleIcon(vehicleType);
+  return createColoredIcon('#3B82F6', emoji);
+};
 
-  const [map, setMap] = useState(null);
-  const [directions, setDirections] = useState(null);
+// Auto-fit bounds
+const isValidCoord = (c) => c && typeof c.lat === 'number' && typeof c.lng === 'number' && isFinite(c.lat) && isFinite(c.lng);
 
-  const onLoad = useCallback((map) => {
-    setMap(map);
-  }, []);
+const FitBounds = ({ restaurantCoords, customerCoords, agentCoords }) => {
+  const map = useMap();
 
-  const onUnmount = useCallback(() => {
-    setMap(null);
-  }, []);
+  useEffect(() => {
+    try {
+      const points = [];
+      if (isValidCoord(restaurantCoords)) points.push([restaurantCoords.lat, restaurantCoords.lng]);
+      if (isValidCoord(customerCoords)) points.push([customerCoords.lat, customerCoords.lng]);
+      if (isValidCoord(agentCoords)) points.push([agentCoords.lat, agentCoords.lng]);
 
-  // Update bounds when coords change
-  React.useEffect(() => {
-    if (map && isLoaded) {
-      const bounds = new window.google.maps.LatLngBounds();
-      if (restaurantCoords) bounds.extend(restaurantCoords);
-      if (customerCoords) bounds.extend(customerCoords);
-      if (agentCoords) bounds.extend(agentCoords);
-      if (restaurantCoords || customerCoords || agentCoords) {
-        map.fitBounds(bounds);
-        // Prevent zooming too close if points are identical
-        const listener = window.google.maps.event.addListener(map, "idle", function() { 
-          if (map.getZoom() > 16) map.setZoom(16); 
-          window.google.maps.event.removeListener(listener); 
-        });
+      if (points.length === 0) return;
+
+      if (points.length === 1) {
+        // Single point — just center on it
+        map.setView(points[0], 15);
+        return;
       }
+
+      const bounds = L.latLngBounds(points);
+      if (bounds.isValid()) {
+        map.fitBounds(bounds, { padding: [50, 50], maxZoom: 16 });
+      }
+    } catch (err) {
+      console.warn('FitBounds error:', err);
     }
-  }, [map, isLoaded, restaurantCoords, customerCoords, agentCoords]);
+  }, [map, restaurantCoords, customerCoords, agentCoords]);
 
-  // Fetch directions
-  React.useEffect(() => {
-    if (!isLoaded || !showRoute) return;
+  return null;
+};
 
-    const directionsService = new window.google.maps.DirectionsService();
-    
-    // Draw route from agent to customer if agent exists, else restaurant to customer
-    const origin = agentCoords || restaurantCoords;
-    const destination = customerCoords;
+// Real route line using OSRM with vehicleType-based travel mode
+const RouteLine = ({ restaurantCoords, customerCoords, agentCoords, showRoute, vehicleType }) => {
+  const map = useMap();
+  const routeRef = useRef(null);
+  const fetchedRef = useRef('');
 
-    if (origin && destination) {
-      directionsService.route(
-        {
-          origin: origin,
-          destination: destination,
-          travelMode: window.google.maps.TravelMode.DRIVING,
-        },
-        (result, status) => {
-          if (status === window.google.maps.DirectionsStatus.OK) {
-            setDirections(result);
-          }
+  useEffect(() => {
+    if (!showRoute) return;
+
+    // Cleanup previous route
+    if (routeRef.current) {
+      map.removeLayer(routeRef.current);
+      routeRef.current = null;
+    }
+
+    const origin = isValidCoord(agentCoords) ? agentCoords : isValidCoord(restaurantCoords) ? restaurantCoords : null;
+    const destination = isValidCoord(customerCoords) ? customerCoords : null;
+    if (!origin || !destination) return;
+
+    // Build unique key to avoid refetching same route
+    const key = `${origin.lat},${origin.lng}-${destination.lat},${destination.lng}`;
+    if (fetchedRef.current === key) return;
+
+    // Determine OSRM travel profile based on vehicle type
+    const vt = (vehicleType || '').toLowerCase();
+    let osrmProfile = 'driving';
+    if (['walk', 'walking', 'foot'].includes(vt)) osrmProfile = 'foot';
+    else if (['bicycle', 'cycle'].includes(vt)) osrmProfile = 'bike';
+
+    const fetchRoute = async () => {
+      try {
+        const url = `https://router.project-osrm.org/route/v1/${osrmProfile}/${origin.lng},${origin.lat};${destination.lng},${destination.lat}?overview=full&geometries=geojson`;
+        const res = await fetch(url);
+        const data = await res.json();
+
+        if (data.routes && data.routes[0]) {
+          const coords = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+          routeRef.current = L.polyline(coords, {
+            color: '#E8640C',
+            weight: 5,
+            opacity: 0.85,
+            lineCap: 'round',
+            lineJoin: 'round',
+          }).addTo(map);
+          fetchedRef.current = key;
+          return;
         }
-      );
-    }
-  }, [isLoaded, showRoute, agentCoords, restaurantCoords, customerCoords]);
+      } catch (err) {
+        console.warn('OSRM route failed, using straight line:', err);
+      }
 
-  if (!isLoaded) return <div className="w-full h-[380px] bg-gray-100 animate-pulse rounded-xl flex items-center justify-center text-gray-500">Loading Map...</div>;
+      // Fallback: dashed straight line
+      const points = [];
+      if (isValidCoord(restaurantCoords)) points.push([restaurantCoords.lat, restaurantCoords.lng]);
+      if (isValidCoord(agentCoords)) points.push([agentCoords.lat, agentCoords.lng]);
+      if (isValidCoord(customerCoords)) points.push([customerCoords.lat, customerCoords.lng]);
+
+      if (points.length >= 2) {
+        routeRef.current = L.polyline(points, {
+          color: '#E8640C',
+          weight: 4,
+          opacity: 0.7,
+          dashArray: '10, 14',
+          lineCap: 'round',
+        }).addTo(map);
+      }
+    };
+
+    fetchRoute();
+
+    return () => {
+      if (routeRef.current) {
+        map.removeLayer(routeRef.current);
+      }
+    };
+  }, [map, showRoute, restaurantCoords, customerCoords, agentCoords, vehicleType]);
+
+  return null;
+};
+
+// Default center (Bangalore)
+const DEFAULT_CENTER = [12.9716, 77.5946];
+
+const DeliveryMap = ({ restaurantCoords, customerCoords, agentCoords, showRoute = false, height = '380px', vehicleType = '' }) => {
+  const center = isValidCoord(restaurantCoords)
+    ? [restaurantCoords.lat, restaurantCoords.lng]
+    : isValidCoord(customerCoords)
+    ? [customerCoords.lat, customerCoords.lng]
+    : isValidCoord(agentCoords)
+    ? [agentCoords.lat, agentCoords.lng]
+    : DEFAULT_CENTER;
+
+  const hasAnyCoords = isValidCoord(restaurantCoords) || isValidCoord(customerCoords) || isValidCoord(agentCoords);
+  const vehicleInfo = getVehicleIcon(vehicleType);
+  const agentMarkerIcon = createAgentIcon(vehicleType);
+
+  if (!hasAnyCoords) {
+    return (
+      <div style={{
+        height,
+        backgroundColor: '#F8F5F0',
+        borderRadius: '12px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexDirection: 'column',
+        gap: '8px',
+        width: '100%',
+        boxSizing: 'border-box',
+      }}>
+        <span style={{ fontSize: '2rem' }}>🗺️</span>
+        <p style={{ color: '#5C5249', fontWeight: 600, margin: 0 }}>
+          Map will appear when location is available
+        </p>
+        <p style={{ color: '#9C9189', fontSize: '0.8rem', margin: 0 }}>
+          Waiting for coordinates...
+        </p>
+      </div>
+    );
+  }
 
   return (
-    <GoogleMap
-      mapContainerStyle={mapContainerStyle}
-      center={restaurantCoords || defaultCenter}
-      zoom={14}
-      onLoad={onLoad}
-      onUnmount={onUnmount}
-      options={{ disableDefaultUI: true, zoomControl: true }}
-    >
-      {/* Restaurant Marker */}
-      {restaurantCoords && (
-        <Marker 
-          position={restaurantCoords} 
-          icon={{ url: 'http://maps.google.com/mapfiles/ms/icons/orange-dot.png' }}
-          title="Restaurant"
+    <div style={{ position: 'relative' }}>
+      <MapContainer
+        center={center}
+        zoom={14}
+        style={{
+          height,
+          width: '100%',
+          borderRadius: '12px',
+          zIndex: 1,
+        }}
+        scrollWheelZoom={true}
+        zoomControl={true}
+      >
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-      )}
-      
-      {/* Customer Marker */}
-      {customerCoords && (
-        <Marker 
-          position={customerCoords} 
-          icon={{ url: 'http://maps.google.com/mapfiles/ms/icons/green-dot.png' }}
-          title="Customer"
-        />
-      )}
-      
-      {/* Agent Marker */}
-      {agentCoords && (
-        <Marker 
-          position={agentCoords} 
-          icon={{ url: 'http://maps.google.com/mapfiles/ms/icons/blue-dot.png' }}
-          title="Delivery Agent"
-        />
-      )}
 
-      {/* Route */}
-      {directions && (
-        <DirectionsRenderer 
-          directions={directions} 
-          options={{ suppressMarkers: true, polylineOptions: { strokeColor: '#E8490F', strokeWeight: 5 } }}
+        <FitBounds
+          restaurantCoords={restaurantCoords}
+          customerCoords={customerCoords}
+          agentCoords={agentCoords}
         />
-      )}
-    </GoogleMap>
+
+        <RouteLine
+          restaurantCoords={restaurantCoords}
+          customerCoords={customerCoords}
+          agentCoords={agentCoords}
+          showRoute={showRoute}
+          vehicleType={vehicleType}
+        />
+
+        {/* Restaurant Marker */}
+        {isValidCoord(restaurantCoords) && (
+          <Marker position={[restaurantCoords.lat, restaurantCoords.lng]} icon={restaurantIcon}>
+            <Popup>
+              <div style={{ fontWeight: 700, fontSize: '0.875rem' }}>🏪 Restaurant</div>
+              <div style={{ fontSize: '0.75rem', color: '#5C5249' }}>Pickup location</div>
+            </Popup>
+          </Marker>
+        )}
+
+        {/* Customer Marker */}
+        {isValidCoord(customerCoords) && (
+          <Marker position={[customerCoords.lat, customerCoords.lng]} icon={customerIcon}>
+            <Popup>
+              <div style={{ fontWeight: 700, fontSize: '0.875rem' }}>📍 Delivery Location</div>
+              <div style={{ fontSize: '0.75rem', color: '#5C5249' }}>Drop-off point</div>
+            </Popup>
+          </Marker>
+        )}
+
+        {/* Agent Marker — dynamic vehicle icon */}
+        {isValidCoord(agentCoords) && (
+          <Marker position={[agentCoords.lat, agentCoords.lng]} icon={agentMarkerIcon}>
+            <Popup>
+              <div style={{ fontWeight: 700, fontSize: '0.875rem' }}>{vehicleInfo.emoji} {vehicleInfo.label}</div>
+              <div style={{ fontSize: '0.75rem', color: '#5C5249' }}>Live location</div>
+            </Popup>
+          </Marker>
+        )}
+      </MapContainer>
+
+      {/* Map legend */}
+      <div style={{
+        position: 'absolute',
+        bottom: '12px',
+        left: '12px',
+        backgroundColor: 'rgba(255,255,255,0.92)',
+        backdropFilter: 'blur(8px)',
+        borderRadius: '8px',
+        padding: '8px 12px',
+        fontSize: '0.7rem',
+        display: 'flex',
+        gap: '12px',
+        zIndex: 1000,
+        boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+      }}>
+        {restaurantCoords && (
+          <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#E8640C', display: 'inline-block' }} />
+            Restaurant
+          </span>
+        )}
+        {customerCoords && (
+          <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#2D6A4F', display: 'inline-block' }} />
+            Customer
+          </span>
+        )}
+        {agentCoords && (
+          <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#3B82F6', display: 'inline-block' }} />
+            {vehicleInfo.emoji} {vehicleInfo.label}
+          </span>
+        )}
+      </div>
+    </div>
   );
 };
 

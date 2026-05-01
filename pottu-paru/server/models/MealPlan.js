@@ -19,8 +19,7 @@ const mealSchema = new mongoose.Schema({
 
 const mealPlanSchema = new mongoose.Schema({
   customerId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
+    type: String,
     required: [true, 'Customer ID is required'],
   },
   restaurantId: {

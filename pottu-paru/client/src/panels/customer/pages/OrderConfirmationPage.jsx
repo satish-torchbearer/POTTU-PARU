@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useCart } from '../../../context/CartContext';
-import api from '../../../utils/api';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '../../../firebase/config';
 
 const OrderConfirmationPage = () => {
   const { orderId } = useParams();
@@ -10,91 +11,287 @@ const OrderConfirmationPage = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Clear cart immediately on successful landing
-    clearCart();
-
-    // Fetch order details
+    // Fetch order details from Firestore directly
     const fetchOrder = async () => {
       try {
-        const { data } = await api.get(`/customer/orders/${orderId}`);
-        if (data.success) {
-          setOrder(data.data);
+        console.log("FIRESTORE: Fetching order:", orderId);
+        const orderRef = doc(db, 'orders', orderId);
+        const orderSnap = await getDoc(orderRef);
+
+        if (orderSnap.exists()) {
+          const data = orderSnap.data();
+          console.log("FIRESTORE: Order found:", { _id: orderSnap.id, ...data });
+          setOrder({ _id: orderSnap.id, ...data });
+        } else {
+          console.error("FIRESTORE: Order not found in collection 'orders'");
         }
       } catch (err) {
-        console.error("Failed to load order", err);
+        console.error("Failed to load order from Firestore", err);
       } finally {
         setLoading(false);
       }
     };
 
-    fetchOrder();
-  }, [orderId, clearCart]);
+    if (orderId) {
+      fetchOrder();
+    }
+  }, [orderId]);
+
+  // Separate effect for clearing cart to prevent loops
+  const { cart } = useCart();
+  useEffect(() => {
+    if (order && cart.items.length > 0) {
+      console.log("ORDER_CONFIRMATION: Clearing cart...");
+      clearCart();
+    }
+  }, [order, cart.items.length, clearCart]);
 
   if (loading) {
-    return <div className="min-h-[60vh] flex items-center justify-center">Loading...</div>;
+    return (
+      <div style={{
+        minHeight: 'calc(100vh - 64px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: '#FDF6EC',
+      }}>
+        <div style={{
+          width: 40,
+          height: 40,
+          border: '4px solid #E8640C',
+          borderTopColor: 'transparent',
+          borderRadius: '50%',
+          animation: 'spin 1s linear infinite',
+        }} />
+      </div>
+    );
   }
 
   if (!order) {
     return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center text-center p-4">
-        <h2 className="text-2xl font-bold mb-2">Order Not Found</h2>
-        <Link to="/" className="text-brand-primary font-medium">Return Home</Link>
+      <div style={{
+        minHeight: 'calc(100vh - 64px)',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        textAlign: 'center',
+        padding: '48px 16px',
+        backgroundColor: '#FDF6EC',
+      }}>
+        <div style={{ fontSize: '4rem', marginBottom: 16 }}>📦</div>
+        <h2 style={{ fontSize: '1.5rem', fontWeight: 700, color: '#1A1208', marginBottom: 8 }}>Order Not Found</h2>
+        <p style={{ color: '#5C5249', marginBottom: 24, fontSize: '0.9375rem' }}>We couldn't find this order.</p>
+        <Link to="/" style={{
+          padding: '12px 24px',
+          backgroundColor: '#E8640C',
+          color: 'white',
+          borderRadius: '12px',
+          fontWeight: 600,
+          textDecoration: 'none',
+        }}>Return Home</Link>
       </div>
     );
   }
 
   return (
-    <div className="min-h-[70vh] bg-gray-50 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full bg-white rounded-2xl shadow-sm border border-gray-100 p-8 text-center animate-fade-in-up">
-        
+    <div style={{
+      minHeight: 'calc(100vh - 64px)',
+      backgroundColor: '#FDF6EC',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: '48px 16px',
+    }}>
+      <div className="fade-in-up" style={{
+        maxWidth: '440px',
+        width: '100%',
+        backgroundColor: 'white',
+        borderRadius: '20px',
+        boxShadow: '0 8px 40px rgba(26,18,8,0.12)',
+        border: '1px solid #EDE8E0',
+        padding: '40px 32px',
+        textAlign: 'center',
+      }}>
+
         {/* Animated Checkmark */}
-        <div className="w-20 h-20 mx-auto bg-green-100 rounded-full flex items-center justify-center mb-6">
-          <svg className="w-10 h-10 text-green-500 animate-bounce" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div style={{
+          width: '80px',
+          height: '80px',
+          margin: '0 auto 24px',
+          background: 'linear-gradient(135deg, #E8F5EE, #D1FAE5)',
+          borderRadius: '50%',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}>
+          <svg style={{ width: '40px', height: '40px', color: '#2D6A4F' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" />
           </svg>
         </div>
 
-        <h2 className="text-3xl font-extrabold text-gray-900 mb-2">Order Placed!</h2>
-        <p className="text-gray-500 mb-6">Your food is being prepared.</p>
+        <h2 style={{
+          fontSize: '1.75rem',
+          fontWeight: 800,
+          color: '#1A1208',
+          marginBottom: '6px',
+        }}>Order Placed!</h2>
+        <p style={{
+          color: '#9C9189',
+          marginBottom: '28px',
+          fontSize: '0.9375rem',
+        }}>Your food is being prepared.</p>
 
-        <div className="bg-gray-50 rounded-xl p-4 text-left mb-6 border border-gray-100">
-          <div className="flex justify-between items-center mb-3">
-            <span className="text-xs text-gray-500 font-bold uppercase tracking-wider">Order ID</span>
-            <span className="text-sm font-mono text-gray-900 font-medium bg-gray-200 px-2 py-0.5 rounded">{order._id.substring(0, 8).toUpperCase()}</span>
-          </div>
-          
-          <div className="mb-3">
-            <div className="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">From</div>
-            <div className="font-bold text-gray-900">{order.restaurantId?.name || 'Restaurant'}</div>
+        {/* Order details card */}
+        <div style={{
+          backgroundColor: '#F8F5F0',
+          borderRadius: '14px',
+          padding: '20px',
+          textAlign: 'left',
+          marginBottom: '24px',
+        }}>
+          <div style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: '14px',
+          }}>
+            <span style={{
+              fontSize: '0.7rem',
+              color: '#9C9189',
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.08em',
+            }}>Order ID</span>
+            <span style={{
+              fontSize: '0.8rem',
+              fontFamily: 'monospace',
+              color: '#1A1208',
+              fontWeight: 600,
+              backgroundColor: '#EDE8E0',
+              padding: '3px 10px',
+              borderRadius: '6px',
+            }}>{order._id.substring(0, 8).toUpperCase()}</span>
           </div>
 
-          <div className="flex justify-between items-center pt-3 border-t border-gray-200">
-            <span className="font-bold text-gray-900">Total Paid</span>
-            <span className="font-extrabold text-brand-primary text-lg">₹{order.totalAmount}</span>
+          <div style={{ marginBottom: '14px' }}>
+            <div style={{ fontSize: '0.7rem', color: '#9C9189', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>From</div>
+            <div style={{ fontWeight: 700, color: '#1A1208', fontSize: '1rem' }}>{order.restaurantName || 'Restaurant'}</div>
           </div>
-          <div className="text-right text-xs text-gray-500 mt-1 uppercase font-medium">
-            Via {order.paymentMethod === 'cod' ? 'Cash on Delivery' : 'Online Payment'}
+
+          <div style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            paddingTop: '14px',
+            borderTop: '1px solid #EDE8E0',
+          }}>
+            <span style={{ fontWeight: 700, color: '#1A1208' }}>Total</span>
+            <span style={{ fontWeight: 800, color: '#E8640C', fontSize: '1.25rem' }}>₹{order.totalAmount}</span>
+          </div>
+          <div style={{
+            textAlign: 'right',
+            fontSize: '0.72rem',
+            marginTop: '4px',
+            fontWeight: 600,
+            textTransform: 'uppercase',
+          }}>
+            {order.paymentMethod === 'UPI' ? (
+              <span style={{ color: order.paymentStatus === 'verified' ? '#059669' : order.paymentStatus === 'rejected' ? '#DC2626' : '#D97706' }}>
+                {order.paymentStatus === 'verified' ? '✅ UPI Payment Verified' :
+                 order.paymentStatus === 'rejected' ? '❌ UPI Payment Not Received' :
+                 order.paymentStatus === 'verifying' ? '🔍 UPI Under Verification' :
+                 '⏳ UPI Verification Pending'}
+              </span>
+            ) : order.paymentId ? (
+              <span style={{ color: '#059669' }}>Paid Online via Razorpay</span>
+            ) : (
+              <span style={{ color: '#9C9189' }}>Cash on Delivery</span>
+            )}
           </div>
         </div>
 
-        <div className="flex flex-col gap-2 mb-8 text-left">
-          <div className="bg-yellow-50 text-yellow-800 text-sm font-medium px-3 py-2 rounded-lg flex items-center gap-2">
-            <span>🪙</span> +{order.coinsEarned || 0} coins added to wallet
+        {/* Rewards */}
+        <div style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '8px',
+          marginBottom: '28px',
+          textAlign: 'left',
+        }}>
+          <div style={{
+            backgroundColor: '#FFF7ED',
+            border: '1px solid #FED7AA',
+            borderRadius: '10px',
+            padding: '10px 14px',
+            fontSize: '0.85rem',
+            fontWeight: 600,
+            color: '#92400E',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+          }}>
+            🪙 {order.coinsEarned > 0
+              ? `+${order.coinsEarned} coins added to wallet!`
+              : 'Complete more orders to earn coins'}
           </div>
-          <div className="bg-green-50 text-green-800 text-sm font-medium px-3 py-2 rounded-lg flex items-center gap-2">
-            <span>🌿</span> {order.carbonFootprint || 0}g CO₂ for this order
+          <div style={{
+            backgroundColor: '#E8F5EE',
+            border: '1px solid #A7F3D0',
+            borderRadius: '10px',
+            padding: '10px 14px',
+            fontSize: '0.85rem',
+            fontWeight: 600,
+            color: '#065F46',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+          }}>
+            🌿 {order.carbonFootprint || 0}g CO₂ for this order
           </div>
         </div>
 
-        <div className="flex flex-col gap-3">
-          <Link to={`/orders/${order._id}/track`} className="w-full bg-brand-primary text-white font-bold py-3 rounded-lg hover:bg-brand-dark transition-colors">
-            Track Order
+        {/* Action buttons */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <Link to={`/orders/${order._id}/track`} style={{
+            display: 'block',
+            width: '100%',
+            padding: '14px',
+            backgroundColor: '#E8640C',
+            color: 'white',
+            fontWeight: 700,
+            borderRadius: '12px',
+            textDecoration: 'none',
+            textAlign: 'center',
+            fontSize: '0.9375rem',
+            boxShadow: '0 4px 12px rgba(232,100,12,0.25)',
+            transition: 'all 0.2s',
+            boxSizing: 'border-box',
+          }}>
+            Track Order →
           </Link>
-          <Link to="/" className="w-full bg-gray-100 text-gray-900 font-bold py-3 rounded-lg hover:bg-gray-200 transition-colors">
+          <Link to="/" style={{
+            display: 'block',
+            width: '100%',
+            padding: '14px',
+            backgroundColor: '#F8F5F0',
+            color: '#1A1208',
+            fontWeight: 600,
+            borderRadius: '12px',
+            textDecoration: 'none',
+            textAlign: 'center',
+            fontSize: '0.9375rem',
+            transition: 'all 0.2s',
+            boxSizing: 'border-box',
+          }}>
             Back to Home
           </Link>
         </div>
       </div>
+
+      <style>{`
+        @keyframes spin { to { transform: rotate(360deg); } }
+      `}</style>
     </div>
   );
 };

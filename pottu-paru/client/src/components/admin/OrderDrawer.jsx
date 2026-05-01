@@ -3,80 +3,115 @@ import React from 'react';
 const OrderDrawer = ({ order, onClose, onRefund, onForceComplete }) => {
   if (!order) return null;
 
-  const STATUS_COLORS = {
-    pending: 'bg-red-100 text-red-700 border-red-200',
-    confirmed: 'bg-blue-100 text-blue-700 border-blue-200',
-    preparing: 'bg-yellow-100 text-yellow-700 border-yellow-200',
-    ready: 'bg-orange-100 text-orange-700 border-orange-200',
-    'picked-up': 'bg-purple-100 text-purple-700 border-purple-200',
-    delivered: 'bg-green-100 text-green-700 border-green-200',
-    cancelled: 'bg-gray-100 text-gray-700 border-gray-200'
+  const getStatusColor = (status) => {
+    const map = {
+      pending: { bg: '#FEE2E2', text: '#B91C1C' },
+      confirmed: { bg: '#DBEAFE', text: '#1D4ED8' },
+      preparing: { bg: '#FEF3C7', text: '#B45309' },
+      ready: { bg: '#FFEDD5', text: '#C2410C' },
+      'picked-up': { bg: '#F3E8FF', text: '#7E22CE' },
+      delivered: { bg: '#D1FAE5', text: '#047857' },
+      cancelled: { bg: '#F3F4F6', text: '#374151' }
+    };
+    return map[status] || map.pending;
   };
+
+  const statusStyle = getStatusColor(order.status);
+  const isPaid = order.paymentStatus === 'paid';
+  const isRefunded = order.paymentStatus === 'refunded';
 
   return (
     <>
-      <div className="fixed inset-0 bg-black/40 z-40 transition-opacity" onClick={onClose}></div>
-      <div className="fixed inset-y-0 right-0 w-full md:w-[480px] bg-white shadow-2xl z-50 transform transition-transform duration-300 ease-in-out flex flex-col">
+      {/* Backdrop */}
+      <div 
+        onClick={onClose}
+        style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.4)', zIndex: 40, backdropFilter: 'blur(2px)' }} 
+      />
+      
+      {/* Drawer */}
+      <div style={{
+        position: 'fixed', top: 0, right: 0, bottom: 0, width: '480px', maxWidth: '100%',
+        backgroundColor: '#FFFFFF', boxShadow: '-10px 0 40px rgba(0,0,0,0.1)', zIndex: 50,
+        display: 'flex', flexDirection: 'column', transition: 'transform 0.3s ease'
+      }}>
         
         {/* Header */}
-        <div className="p-6 border-b border-gray-100 flex justify-between items-start bg-gray-50">
-          <div>
-            <div className="text-xs font-bold text-gray-400 uppercase mb-1">Order Details</div>
-            <h2 className="text-xl font-extrabold text-[#1A1208] font-mono tracking-tighter">
-              #{order._id.substring(18).toUpperCase()}
+        <div style={{ padding: '24px', borderBottom: '1px solid #E5E7EB', backgroundColor: '#F9FAFB', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <div style={{ flex: 1, paddingRight: '16px' }}>
+            <div style={{ fontSize: '0.6875rem', fontWeight: 800, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>Order Details</div>
+            <h2 style={{ margin: '0 0 8px 0', fontSize: '1.25rem', fontWeight: 800, color: '#111827', fontFamily: 'monospace', letterSpacing: '-0.05em' }}>
+              #{order._id.substring(order._id.length - 8).toUpperCase()}
             </h2>
-            <div className="mt-2 flex gap-2">
-              <span className={`px-2 py-0.5 border rounded text-[10px] font-bold uppercase ${STATUS_COLORS[order.status]}`}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+              <span style={{ backgroundColor: statusStyle.bg, color: statusStyle.text, fontSize: '0.625rem', fontWeight: 800, padding: '2px 8px', borderRadius: '4px', textTransform: 'uppercase' }}>
                 {order.status}
               </span>
-              <span className="px-2 py-0.5 bg-gray-200 text-gray-700 rounded text-[10px] font-bold uppercase">
+              <span style={{ backgroundColor: '#E5E7EB', color: '#374151', fontSize: '0.625rem', fontWeight: 800, padding: '2px 8px', borderRadius: '4px', textTransform: 'uppercase' }}>
                 {order.paymentMethod}
               </span>
-              <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${order.paymentStatus === 'paid' ? 'bg-green-100 text-green-700' : order.paymentStatus === 'refunded' ? 'bg-purple-100 text-purple-700' : 'bg-amber-100 text-amber-700'}`}>
+              <span style={{ backgroundColor: isPaid ? '#D1FAE5' : isRefunded ? '#F3E8FF' : '#FEF3C7', color: isPaid ? '#047857' : isRefunded ? '#7E22CE' : '#B45309', fontSize: '0.625rem', fontWeight: 800, padding: '2px 8px', borderRadius: '4px', textTransform: 'uppercase' }}>
                 {order.paymentStatus}
               </span>
             </div>
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-900 text-2xl font-bold leading-none">&times;</button>
+          <button 
+            onClick={onClose} 
+            style={{ background: 'none', border: 'none', fontSize: '1.75rem', fontWeight: 700, color: '#9CA3AF', cursor: 'pointer', lineHeight: 1, padding: '4px' }}
+          >
+            &times;
+          </button>
         </div>
 
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar">
+        {/* Content (Scrollable) */}
+        <div style={{ flex: 1, overflowY: 'auto', padding: '24px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
           
-          <div className="bg-white border border-gray-100 rounded-xl shadow-sm p-4 text-sm space-y-3">
-            <div className="flex justify-between items-center border-b border-gray-50 pb-2">
-              <span className="font-bold text-gray-500">Date</span>
-              <span className="font-bold text-gray-900">{new Date(order.createdAt).toLocaleString()}</span>
+          {/* Metadata Card */}
+          <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: '12px', padding: '16px', boxShadow: '0 1px 2px rgba(0,0,0,0.02)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: '0.875rem', fontWeight: 700, color: '#6B7280' }}>Date</span>
+              <span style={{ fontSize: '0.875rem', fontWeight: 800, color: '#111827' }}>{new Date(order.createdAt).toLocaleString()}</span>
             </div>
+            <div style={{ height: '1px', backgroundColor: '#F3F4F6' }}></div>
             {order.paymentDetails?.razorpayPaymentId && (
-              <div className="flex justify-between items-center border-b border-gray-50 pb-2">
-                <span className="font-bold text-gray-500">Payment ID</span>
-                <span className="font-mono text-gray-900 text-xs">{order.paymentDetails.razorpayPaymentId}</span>
-              </div>
+              <>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: '0.875rem', fontWeight: 700, color: '#6B7280' }}>Payment ID</span>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#111827', fontFamily: 'monospace' }}>{order.paymentDetails.razorpayPaymentId}</span>
+                </div>
+                <div style={{ height: '1px', backgroundColor: '#F3F4F6' }}></div>
+              </>
             )}
-            <div className="flex justify-between items-center">
-              <span className="font-bold text-gray-500">Coins Earned</span>
-              <span className="font-bold text-yellow-600">+{order.coinsEarned} 🪙</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: '0.875rem', fontWeight: 700, color: '#6B7280' }}>Coins Earned</span>
+              <span style={{ fontSize: '0.875rem', fontWeight: 800, color: '#D97706' }}>+{order.coinsEarned} 🪙</span>
             </div>
           </div>
 
           {/* Involved Parties */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="bg-gray-50 p-3 rounded-xl border border-gray-100">
-              <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Customer</div>
-              <div className="font-bold text-gray-900">{order.userId?.name || 'Unknown'}</div>
-              <div className="text-xs text-gray-500">{order.userId?.phone}</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              {/* Customer */}
+              <div style={{ backgroundColor: '#F9FAFB', padding: '12px', borderRadius: '12px', border: '1px solid #E5E7EB' }}>
+                <div style={{ fontSize: '0.625rem', fontWeight: 800, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>Customer</div>
+                <div style={{ fontSize: '0.875rem', fontWeight: 800, color: '#111827' }}>{order.userId?.name || order.customerInfo?.name || 'Unknown'}</div>
+                <div style={{ fontSize: '0.75rem', color: '#6B7280', marginTop: '2px' }}>{order.userId?.phone || order.customerInfo?.phone || ''}</div>
+              </div>
+
+              {/* Restaurant */}
+              <div style={{ backgroundColor: '#FFF7ED', padding: '12px', borderRadius: '12px', border: '1px solid #FFEDD5' }}>
+                <div style={{ fontSize: '0.625rem', fontWeight: 800, color: '#F97316', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>Restaurant</div>
+                <div style={{ fontSize: '0.875rem', fontWeight: 800, color: '#111827' }}>{order.restaurantId?.name || order.restaurantInfo?.name || 'Unknown'}</div>
+              </div>
             </div>
-            <div className="bg-orange-50 p-3 rounded-xl border border-orange-100">
-              <div className="text-[10px] font-bold text-orange-400 uppercase tracking-widest mb-1">Restaurant</div>
-              <div className="font-bold text-gray-900">{order.restaurantId?.name || 'Unknown'}</div>
-            </div>
+
+            {/* Agent */}
             {order.agentId && (
-              <div className="bg-blue-50 p-3 rounded-xl border border-blue-100 col-span-2">
-                <div className="text-[10px] font-bold text-blue-400 uppercase tracking-widest mb-1">Agent</div>
-                <div className="font-bold text-gray-900 flex justify-between">
-                  <span>{order.agentId.name}</span>
-                  <span>📞 {order.agentId.phone}</span>
+              <div style={{ backgroundColor: '#EFF6FF', padding: '12px', borderRadius: '12px', border: '1px solid #DBEAFE' }}>
+                <div style={{ fontSize: '0.625rem', fontWeight: 800, color: '#3B82F6', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>Agent</div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: '0.875rem', fontWeight: 800, color: '#111827' }}>{order.agentId.name || 'Unknown'}</span>
+                  <span style={{ fontSize: '0.8125rem', color: '#4B5563', fontWeight: 600 }}>📞 {order.agentId.phone || ''}</span>
                 </div>
               </div>
             )}
@@ -84,39 +119,49 @@ const OrderDrawer = ({ order, onClose, onRefund, onForceComplete }) => {
 
           {/* Items */}
           <div>
-            <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">Order Items</h3>
-            <div className="space-y-3">
-              {order.items.map((item, idx) => (
-                <div key={idx} className="flex justify-between items-start text-sm">
-                  <div className="flex gap-2">
-                    <div className="bg-gray-100 w-6 h-6 rounded flex items-center justify-center font-bold text-xs">{item.quantity}x</div>
+            <h3 style={{ margin: '0 0 16px 0', fontSize: '0.75rem', fontWeight: 800, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Order Items</h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              {(order.items || []).map((item, idx) => (
+                <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                  <div style={{ display: 'flex', gap: '12px' }}>
+                    <div style={{ backgroundColor: '#F3F4F6', width: '28px', height: '28px', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 800, color: '#374151', flexShrink: 0 }}>
+                      {item.quantity}x
+                    </div>
                     <div>
-                      <div className="font-bold text-gray-800">{item.name}</div>
-                      {item.price && <div className="text-xs text-gray-500">₹{item.price} each</div>}
+                      <div style={{ fontSize: '0.875rem', fontWeight: 800, color: '#111827', lineHeight: 1.2 }}>{item.name}</div>
+                      {item.price && <div style={{ fontSize: '0.75rem', color: '#6B7280', marginTop: '4px', fontWeight: 500 }}>₹{item.price} each</div>}
                     </div>
                   </div>
-                  <div className="font-bold text-gray-900">₹{(item.price * item.quantity).toLocaleString()}</div>
+                  <div style={{ fontSize: '0.875rem', fontWeight: 800, color: '#111827' }}>
+                    ₹{(item.price * item.quantity).toLocaleString()}
+                  </div>
                 </div>
               ))}
             </div>
-            <div className="mt-4 pt-4 border-t border-dashed border-gray-200">
-              <div className="flex justify-between items-center text-lg">
-                <span className="font-bold text-gray-900">Total</span>
-                <span className="font-extrabold text-[#E8640C]">₹{order.totalAmount?.toLocaleString()}</span>
-              </div>
+            
+            <div style={{ marginTop: '24px', paddingTop: '24px', borderTop: '2px dashed #E5E7EB', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: '1.125rem', fontWeight: 800, color: '#111827' }}>Total</span>
+              <span style={{ fontSize: '1.5rem', fontWeight: 800, color: '#EA580C' }}>₹{order.totalAmount?.toLocaleString()}</span>
             </div>
           </div>
+
         </div>
 
-        {/* Actions */}
-        <div className="p-6 border-t border-gray-100 bg-gray-50 space-y-3">
+        {/* Actions Footer */}
+        <div style={{ padding: '24px', borderTop: '1px solid #E5E7EB', backgroundColor: '#F9FAFB', display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {order.paymentStatus === 'paid' && order.paymentMethod === 'online' && order.status !== 'delivered' && (
-            <button onClick={() => onRefund(order)} className="w-full bg-white text-red-600 border border-red-200 font-bold py-3 rounded-xl hover:bg-red-50 transition-colors shadow-sm">
+            <button 
+              onClick={() => onRefund(order)} 
+              style={{ width: '100%', backgroundColor: '#FFFFFF', color: '#DC2626', border: '1px solid #FECACA', fontWeight: 800, padding: '12px', borderRadius: '8px', cursor: 'pointer', transition: 'all 0.2s', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}
+            >
               Issue Refund via Razorpay
             </button>
           )}
           {['pending', 'confirmed', 'preparing', 'ready', 'picked-up'].includes(order.status) && (
-            <button onClick={() => onForceComplete(order._id)} className="w-full bg-[#1A1208] text-white font-bold py-3 rounded-xl hover:bg-black transition-colors shadow-md">
+            <button 
+              onClick={() => onForceComplete(order._id)} 
+              style={{ width: '100%', backgroundColor: '#111827', color: '#FFFFFF', border: 'none', fontWeight: 800, padding: '12px', borderRadius: '8px', cursor: 'pointer', transition: 'all 0.2s', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}
+            >
               Force Complete Order
             </button>
           )}

@@ -27,13 +27,12 @@ exports.createGroupCart = async (req, res, next) => {
 exports.getGroupCart = async (req, res, next) => {
   try {
     const { token } = req.params;
-    const cart = await GroupCart.findOne({ shareLink: token })
-      .populate('participants.userId', 'name email');
+    const cart = await GroupCart.findOne({ shareLink: token });
     
     if (!cart) return res.status(404).json({ success: false, message: 'Cart not found' });
     
     // Add current user to participants if not exists
-    const userExists = cart.participants.find(p => p.userId._id.toString() === req.user.userId);
+    const userExists = cart.participants.find(p => p.userId === req.user.userId);
     if (!userExists) {
       cart.participants.push({
         userId: req.user.userId,
@@ -66,7 +65,7 @@ exports.updateGroupCartItems = async (req, res, next) => {
 
     await cart.save();
     
-    const updatedCart = await GroupCart.findById(cart._id).populate('participants.userId', 'name');
+    const updatedCart = await GroupCart.findById(cart._id);
     res.json({ success: true, data: updatedCart });
   } catch (error) {
     next(error);

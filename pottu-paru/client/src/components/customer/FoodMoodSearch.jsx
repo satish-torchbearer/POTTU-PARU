@@ -33,97 +33,224 @@ const FoodMoodSearch = () => {
   };
 
   return (
-    <div className="bg-gradient-to-br from-indigo-900 to-purple-900 rounded-3xl p-6 sm:p-8 md:p-10 text-white shadow-2xl relative overflow-hidden">
-      {/* Background decoration */}
-      <div className="absolute top-0 right-0 -mt-20 -mr-20 w-64 h-64 bg-white/10 rounded-full blur-3xl"></div>
-      <div className="absolute bottom-0 left-0 -mb-20 -ml-20 w-64 h-64 bg-pink-500/20 rounded-full blur-3xl"></div>
-      
-      <div className="relative z-10">
-        <h2 className="text-3xl sm:text-4xl font-extrabold mb-4 flex items-center gap-3">
-          <span>✨</span> Food Mood Engine
+    <div style={{
+      background: 'linear-gradient(135deg, #1A1208 0%, #3D2A12 50%, #E8640C 100%)',
+      borderRadius: '20px',
+      padding: 'clamp(24px, 4vw, 40px)',
+      color: 'white',
+      boxShadow: '0 12px 40px rgba(26,18,8,0.3)',
+      position: 'relative',
+      overflow: 'hidden',
+    }}>
+      {/* Background glow */}
+      <div style={{
+        position: 'absolute',
+        top: '-80px',
+        right: '-80px',
+        width: '240px',
+        height: '240px',
+        background: 'rgba(232,100,12,0.15)',
+        borderRadius: '50%',
+        filter: 'blur(60px)',
+      }} />
+
+      <div style={{ position: 'relative', zIndex: 10 }}>
+        <h2 style={{
+          fontSize: 'clamp(1.5rem, 3vw, 2rem)',
+          fontWeight: 800,
+          marginBottom: '12px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '10px',
+        }}>
+          ✨ Food Mood Engine
         </h2>
-        <p className="text-indigo-100 text-lg mb-8 max-w-2xl">
-          Don't know what to eat? Just tell us what you're craving, how you're feeling, or what your budget is. Our AI will find the perfect dish for you.
+        <p style={{
+          color: 'rgba(255,255,255,0.75)',
+          fontSize: '1rem',
+          marginBottom: '28px',
+          maxWidth: '640px',
+          lineHeight: 1.6,
+        }}>
+          Don't know what to eat? Tell us how you're feeling or what you're craving. Our AI finds the perfect dish.
         </p>
 
-        <form onSubmit={handleSearch} className="flex flex-col md:flex-row gap-4 mb-8">
-          <div className="flex-1 relative">
+        <form onSubmit={handleSearch} style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: '12px',
+          marginBottom: '24px',
+        }}>
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="e.g., I'm feeling sick, need something warm..."
+            required
+            style={{
+              flex: '1 1 300px',
+              backgroundColor: 'rgba(255,255,255,0.12)',
+              border: '1px solid rgba(255,255,255,0.2)',
+              color: 'white',
+              borderRadius: '12px',
+              padding: '14px 18px',
+              fontSize: '0.9375rem',
+              outline: 'none',
+              fontFamily: 'inherit',
+              boxSizing: 'border-box',
+            }}
+          />
+          <div style={{ position: 'relative', width: '160px' }}>
+            <span style={{
+              position: 'absolute',
+              left: '14px',
+              top: '50%',
+              transform: 'translateY(-50%)',
+              color: 'rgba(255,255,255,0.5)',
+            }}>₹</span>
             <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="e.g., I'm feeling sick, need something warm and comforting..."
-              className="w-full bg-white/10 border border-white/20 text-white placeholder-indigo-200/70 rounded-xl px-5 py-4 focus:outline-none focus:ring-2 focus:ring-pink-400 focus:bg-white/20 transition-all text-lg"
-              required
-            />
-          </div>
-          <div className="w-full md:w-48 relative">
-             <span className="absolute left-4 top-4 text-indigo-200">₹</span>
-             <input
               type="number"
               value={budget}
               onChange={(e) => setBudget(e.target.value)}
               placeholder="Max Budget"
-              className="w-full bg-white/10 border border-white/20 text-white placeholder-indigo-200/70 rounded-xl pl-8 pr-4 py-4 focus:outline-none focus:ring-2 focus:ring-pink-400 focus:bg-white/20 transition-all text-lg"
+              style={{
+                width: '100%',
+                backgroundColor: 'rgba(255,255,255,0.12)',
+                border: '1px solid rgba(255,255,255,0.2)',
+                color: 'white',
+                borderRadius: '12px',
+                padding: '14px 14px 14px 30px',
+                fontSize: '0.9375rem',
+                outline: 'none',
+                fontFamily: 'inherit',
+                boxSizing: 'border-box',
+              }}
             />
           </div>
           <button
             type="submit"
             disabled={loading}
-            className="bg-pink-500 hover:bg-pink-400 text-white font-bold py-4 px-8 rounded-xl transition-colors disabled:opacity-70 whitespace-nowrap text-lg shadow-lg flex justify-center items-center"
+            style={{
+              backgroundColor: '#F5A623',
+              color: '#1A1208',
+              fontWeight: 700,
+              padding: '14px 28px',
+              borderRadius: '12px',
+              border: 'none',
+              cursor: loading ? 'not-allowed' : 'pointer',
+              opacity: loading ? 0.7 : 1,
+              fontSize: '0.9375rem',
+              fontFamily: 'inherit',
+              whiteSpace: 'nowrap',
+              boxShadow: '0 4px 12px rgba(245,166,35,0.3)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              minWidth: '120px',
+            }}
           >
             {loading ? (
-              <div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+              <div style={{
+                width: '20px',
+                height: '20px',
+                border: '2px solid #1A1208',
+                borderTopColor: 'transparent',
+                borderRadius: '50%',
+                animation: 'spin 1s linear infinite',
+              }} />
             ) : 'Find Food'}
           </button>
         </form>
 
         {hasSearched && !loading && results.length === 0 && (
-          <div className="text-center p-8 bg-white/5 rounded-2xl border border-white/10">
-            <p className="text-xl">Hmm, we couldn't find a perfect match for that mood right now.</p>
-            <p className="text-indigo-200 mt-2">Try adjusting your query or budget!</p>
+          <div style={{
+            textAlign: 'center',
+            padding: '32px',
+            backgroundColor: 'rgba(255,255,255,0.06)',
+            borderRadius: '14px',
+            border: '1px solid rgba(255,255,255,0.1)',
+          }}>
+            <p style={{ fontSize: '1rem', fontWeight: 500 }}>Hmm, we couldn't find a match for that mood.</p>
+            <p style={{ color: 'rgba(255,255,255,0.6)', marginTop: '6px', fontSize: '0.875rem' }}>Try adjusting your query or budget!</p>
           </div>
         )}
 
         {results.length > 0 && (
-          <div className="mt-10">
-            <h3 className="text-xl font-bold mb-6 text-pink-200">Top AI Matches For You:</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div style={{ marginTop: '32px' }}>
+            <h3 style={{ fontSize: '1.125rem', fontWeight: 700, marginBottom: '16px', color: '#F5A623' }}>
+              Top AI Matches For You:
+            </h3>
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: window.innerWidth >= 768 ? '1fr 1fr' : '1fr',
+              gap: '14px',
+            }}>
               {results.map((item, idx) => (
-                <div key={item._id || idx} className="bg-white/10 backdrop-blur-md rounded-2xl border border-white/20 p-5 hover:bg-white/15 transition-all">
-                  <div className="flex gap-4">
-                    <img 
-                      src={item.image || 'https://via.placeholder.com/100?text=No+Image'} 
-                      alt={item.name} 
-                      className="w-24 h-24 rounded-xl object-cover shadow-md shrink-0" 
+                <div key={item._id || idx} style={{
+                  backgroundColor: 'rgba(255,255,255,0.1)',
+                  borderRadius: '14px',
+                  border: '1px solid rgba(255,255,255,0.15)',
+                  padding: '16px',
+                  transition: 'background 0.2s',
+                }}>
+                  <div style={{ display: 'flex', gap: '14px' }}>
+                    <img
+                      src={item.image || ''}
+                      alt={item.name}
+                      style={{
+                        width: '80px',
+                        height: '80px',
+                        borderRadius: '10px',
+                        objectFit: 'cover',
+                        flexShrink: 0,
+                        backgroundColor: 'rgba(255,255,255,0.1)',
+                      }}
+                      onError={(e) => {
+                        e.target.style.display = 'none';
+                      }}
                     />
-                    <div className="flex-1 flex flex-col justify-between">
-                      <div>
-                        <div className="flex justify-between items-start mb-1">
-                          <h4 className="font-bold text-xl leading-tight">{item.name}</h4>
-                          <span className="font-bold text-pink-300">₹{item.price}</span>
-                        </div>
-                        <p className="text-sm text-indigo-100 mb-2">From {item.restaurantName}</p>
-                        
-                        <div className="bg-indigo-900/50 p-2 rounded-lg border border-indigo-500/30 mb-3">
-                          <p className="text-xs text-pink-200 font-bold mb-1">✨ AI Says:</p>
-                          <p className="text-sm text-indigo-50 leading-snug">{item.highlight || item.matchReason}</p>
-                        </div>
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '4px' }}>
+                        <h4 style={{ fontWeight: 700, fontSize: '1rem' }}>{item.name}</h4>
+                        <span style={{ fontWeight: 700, color: '#F5A623', flexShrink: 0 }}>₹{item.price}</span>
                       </div>
-                      
-                      <div className="flex justify-between items-center mt-2">
+                      <p style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.7)', marginBottom: '8px' }}>From {item.restaurantName}</p>
+                      <div style={{
+                        backgroundColor: 'rgba(0,0,0,0.2)',
+                        padding: '8px 10px',
+                        borderRadius: '8px',
+                        marginBottom: '10px',
+                      }}>
+                        <p style={{ fontSize: '0.7rem', color: '#F5A623', fontWeight: 700, marginBottom: '2px' }}>✨ AI Says:</p>
+                        <p style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.85)', lineHeight: 1.4 }}>{item.highlight || item.matchReason}</p>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto' }}>
                         <button
                           onClick={() => navigate(`/restaurant/${item.restaurantId._id || item.restaurantId}`)}
-                          className="text-xs text-indigo-200 hover:text-white underline decoration-indigo-400 underline-offset-2"
-                        >
-                          View Restaurant
-                        </button>
+                          style={{
+                            fontSize: '0.75rem',
+                            color: 'rgba(255,255,255,0.7)',
+                            background: 'none',
+                            border: 'none',
+                            cursor: 'pointer',
+                            textDecoration: 'underline',
+                            fontFamily: 'inherit',
+                          }}
+                        >View Restaurant</button>
                         <button
                           onClick={() => addItem(item, item.restaurantId._id || item.restaurantId, item.restaurantName)}
-                          className="bg-white text-indigo-900 font-bold px-4 py-2 rounded-lg text-sm hover:bg-indigo-50 transition-colors shadow-sm"
-                        >
-                          Add to Cart
-                        </button>
+                          style={{
+                            backgroundColor: 'white',
+                            color: '#1A1208',
+                            fontWeight: 700,
+                            padding: '6px 14px',
+                            borderRadius: '8px',
+                            fontSize: '0.8rem',
+                            border: 'none',
+                            cursor: 'pointer',
+                            fontFamily: 'inherit',
+                          }}
+                        >Add to Cart</button>
                       </div>
                     </div>
                   </div>
@@ -133,6 +260,8 @@ const FoodMoodSearch = () => {
           </div>
         )}
       </div>
+
+      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </div>
   );
 };

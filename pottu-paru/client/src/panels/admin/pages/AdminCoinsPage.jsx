@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import api from '../../../utils/api';
+import { db } from '../../../firebase/config';
+import { collection, getDocs, doc, getDoc, updateDoc, setDoc, query, orderBy, limit, addDoc, serverTimestamp } from 'firebase/firestore';
 import CoinsCampaignModal from '../../../components/admin/CoinsCampaignModal';
+import { useToast } from '../../../components/shared/Toast';
 
 const AdminCoinsPage = () => {
   const [data, setData] = useState(null);
@@ -14,24 +16,41 @@ const AdminCoinsPage = () => {
 
   const [transactions, setTransactions] = useState([]);
   const [isCampaignModalOpen, setCampaignModalOpen] = useState(false);
+  const toast = useToast();
 
   const fetchEconomy = async () => {
     setLoading(true);
     try {
-      const [configRes, txRes] = await Promise.all([
-        api.get('/admin/coins/config'),
-        api.get('/admin/coins/transactions?limit=20')
-      ]);
+      const statsRef = doc(db, 'platformStats', 'counters');
+      const statsDoc = await getDoc(statsRef);
+      
+      let config = { earnRate: 0.1, burnRate: 0.5, maxRedemptionCap: 20 };
+      let totalCirculation = 0; // Starts strictly at zero
 
-      if (configRes.data.success) {
-        setData(configRes.data.data);
-        setConfigForm(configRes.data.data.config);
+      if (statsDoc.exists()) {
+        const d = statsDoc.data();
+        if (d.coinConfig) config = d.coinConfig;
+        if (d.totalCoins) totalCirculation = d.totalCoins;
       }
-      if (txRes.data.success) {
-        setTransactions(txRes.data.data);
+
+      setData({ config, totalCirculation });
+      setConfigForm(config);
+
+      let txList = [];
+      try {
+        const q = query(collection(db, 'coinTransactions'), orderBy('timestamp', 'desc'), limit(20));
+        const txSnap = await getDocs(q);
+        txList = txSnap.docs.map(d => ({ _id: d.id, ...d.data() }));
+      } catch (e) {
+        const q = query(collection(db, 'coinTransactions'), limit(20));
+        const txSnap = await getDocs(q);
+        txList = txSnap.docs.map(d => ({ _id: d.id, ...d.data() }));
+        txList.sort((a,b) => (b.timestamp?.seconds || 0) - (a.timestamp?.seconds || 0));
       }
+      setTransactions(txList);
     } catch (error) {
       console.error('Failed to fetch coins economy', error);
+      toast.error('Failed to load economy data');
     } finally {
       setLoading(false);
     }
@@ -49,106 +68,135 @@ const AdminCoinsPage = () => {
     e.preventDefault();
     if (!window.confirm('Update Economy Rates? This will affect all new orders immediately.')) return;
     try {
-      await api.patch('/admin/coins/config', configForm);
-      alert('Economy configuration updated successfully.');
+      const statsRef = doc(db, 'platformStats', 'counters');
+      const statsDoc = await getDoc(statsRef);
+      if (!statsDoc.exists()) {
+        await setDoc(statsRef, { coinConfig: configForm }, { merge: true });
+      } else {
+        await updateDoc(statsRef, { coinConfig: configForm });
+      }
+      toast.success('Economy configuration updated successfully.');
       fetchEconomy();
     } catch (error) {
-      alert('Failed to update config');
+      toast.error('Failed to update config');
     }
   };
 
   const handleLaunchCampaign = async (campaignData) => {
     try {
-      await api.post('/admin/coins/campaign', campaignData);
+      await addDoc(collection(db, 'coinTransactions'), {
+        type: 'bonus',
+        amount: campaignData.amount,
+        description: campaignData.name || 'Promotional Campaign',
+        userId: { name: campaignData.audience || 'All Users' },
+        timestamp: serverTimestamp()
+      });
+      
+      const statsRef = doc(db, 'platformStats', 'counters');
+      const statsDoc = await getDoc(statsRef);
+      const currentCoins = statsDoc.exists() ? (statsDoc.data().totalCoins || 0) : 0;
+      
+      if (!statsDoc.exists()) {
+        await setDoc(statsRef, { totalCoins: currentCoins + campaignData.amount }, { merge: true });
+      } else {
+        await updateDoc(statsRef, { totalCoins: currentCoins + campaignData.amount });
+      }
+
       setCampaignModalOpen(false);
+      toast.success('Campaign launched successfully! Coins awarded.');
       fetchEconomy();
-      alert('Campaign launched successfully! Coins have been awarded.');
     } catch (error) {
-      alert(error.response?.data?.message || 'Failed to launch campaign');
+      toast.error('Failed to launch campaign');
     }
   };
 
-  if (loading || !data) return <div className="p-8 text-center">Loading Economy Data...</div>;
+  if (loading || !data) return (
+    <div style={{ padding: '64px 24px', textAlign: 'center', color: '#6B7280', fontSize: '0.875rem', fontWeight: 500 }}>
+      Loading Economy Data...
+    </div>
+  );
 
   const estimatedLiability = data.totalCirculation * data.config.burnRate;
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-[1600px] mx-auto">
-      <div className="mb-8 border-b border-gray-200 pb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-extrabold text-[#1A1208] mb-2 flex items-center gap-3">
-            <span className="text-yellow-500">🪙</span> Coins Economy
-          </h1>
-          <p className="text-gray-600">Manage the core loyalty currency, liabilities, and campaigns.</p>
-        </div>
-        <button 
-          onClick={() => setCampaignModalOpen(true)}
-          className="bg-yellow-400 text-yellow-950 px-6 py-3 rounded-xl font-bold hover:bg-yellow-500 transition-colors shadow-sm flex items-center gap-2"
-        >
-          <span>🚀</span> Launch Campaign
-        </button>
-      </div>
-
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <div className="bg-yellow-50 p-6 rounded-2xl shadow-sm border border-yellow-200">
-          <div className="text-xs font-bold text-yellow-800 uppercase tracking-widest mb-2">Coins in Circulation</div>
-          <div className="text-3xl font-extrabold text-yellow-600">{data.totalCirculation.toLocaleString()} 🪙</div>
-        </div>
-        <div className="bg-red-50 p-6 rounded-2xl shadow-sm border border-red-200">
-          <div className="text-xs font-bold text-red-800 uppercase tracking-widest mb-2">Estimated Liability</div>
-          <div className="text-3xl font-extrabold text-red-600">₹{estimatedLiability.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
-        </div>
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
-          <div className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-2">Earn Rate</div>
-          <div className="text-3xl font-extrabold text-[#1A1208]">{data.config.earnRate}</div>
-          <div className="text-[10px] text-gray-500 mt-1 font-bold">Coins per ₹1 spent</div>
-        </div>
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
-          <div className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-2">Burn Rate</div>
-          <div className="text-3xl font-extrabold text-[#1A1208]">₹{data.config.burnRate}</div>
-          <div className="text-[10px] text-gray-500 mt-1 font-bold">Value of 1 coin</div>
+    <div style={{ maxWidth: 1200, margin: '0 auto', padding: '0 0 32px 0' }}>
+      
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 32 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16 }}>
+          <div>
+            <h1 style={{ fontSize: '1.875rem', fontWeight: 800, color: '#111827', margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: 12 }}>
+              <span style={{ fontSize: '1.5rem', color: '#F59E0B' }}>🪙</span> Coins Economy
+            </h1>
+            <p style={{ margin: 0, color: '#6B7280', fontSize: '0.9375rem' }}>Manage the core loyalty currency, liabilities, and campaigns.</p>
+          </div>
+          <button 
+            onClick={() => setCampaignModalOpen(true)}
+            style={{ padding: '12px 24px', backgroundColor: '#FBBF24', color: '#78350F', fontWeight: 700, borderRadius: '8px', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}
+          >
+            <span>🚀</span> Launch Campaign
+          </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '24px', marginBottom: '32px' }}>
+        <div style={{ backgroundColor: '#FEF3C7', padding: '24px', borderRadius: '16px', border: '1px solid #FDE68A' }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#92400E', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '8px' }}>Coins in Circulation</div>
+          <div style={{ fontSize: '2.25rem', fontWeight: 800, color: '#D97706' }}>{data.totalCirculation.toLocaleString()} 🪙</div>
+        </div>
+        <div style={{ backgroundColor: '#FEF2F2', padding: '24px', borderRadius: '16px', border: '1px solid #FECACA' }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#991B1B', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '8px' }}>Estimated Liability</div>
+          <div style={{ fontSize: '2.25rem', fontWeight: 800, color: '#DC2626' }}>₹{estimatedLiability.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
+        </div>
+        <div style={{ backgroundColor: '#FFFFFF', padding: '24px', borderRadius: '16px', border: '1px solid #E5E7EB', boxShadow: '0 1px 2px rgba(0,0,0,0.02)' }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '8px' }}>Earn Rate</div>
+          <div style={{ fontSize: '2.25rem', fontWeight: 800, color: '#111827' }}>{data.config.earnRate}</div>
+          <div style={{ fontSize: '0.6875rem', fontWeight: 600, color: '#9CA3AF', marginTop: '4px' }}>Coins per ₹1 spent</div>
+        </div>
+        <div style={{ backgroundColor: '#FFFFFF', padding: '24px', borderRadius: '16px', border: '1px solid #E5E7EB', boxShadow: '0 1px 2px rgba(0,0,0,0.02)' }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '8px' }}>Burn Rate</div>
+          <div style={{ fontSize: '2.25rem', fontWeight: 800, color: '#111827' }}>₹{data.config.burnRate}</div>
+          <div style={{ fontSize: '0.6875rem', fontWeight: 600, color: '#9CA3AF', marginTop: '4px' }}>Value of 1 coin</div>
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '32px' }}>
         
         {/* Config Form */}
-        <div className="xl:col-span-1">
-          <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-200">
-            <h3 className="font-extrabold text-gray-900 mb-6 flex items-center gap-2">
+        <div style={{ flex: '1 1 300px' }}>
+          <div style={{ backgroundColor: '#FFFFFF', padding: '24px', borderRadius: '16px', border: '1px solid #E5E7EB', boxShadow: '0 1px 2px rgba(0,0,0,0.02)' }}>
+            <h3 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#111827', margin: '0 0 24px 0', display: 'flex', alignItems: 'center', gap: 8 }}>
               <span>⚙️</span> Economy Configuration
             </h3>
-            <form onSubmit={handleSaveConfig} className="space-y-5">
+            <form onSubmit={handleSaveConfig} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
               
-              <div className="p-4 bg-gray-50 border border-gray-100 rounded-xl">
-                <label className="block text-sm font-bold text-gray-700 mb-1">Earn Rate (Coins / ₹1)</label>
+              <div style={{ padding: '16px', backgroundColor: '#F9FAFB', border: '1px solid #F3F4F6', borderRadius: '12px' }}>
+                <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 700, color: '#374151', marginBottom: '8px' }}>Earn Rate (Coins / ₹1)</label>
                 <input 
                   type="number" step="0.01" name="earnRate" value={configForm.earnRate} onChange={handleConfigChange}
-                  className="w-full px-3 py-2 border border-gray-300 rounded focus:ring-yellow-500"
+                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #D1D5DB', borderRadius: '6px', fontSize: '0.875rem', boxSizing: 'border-box' }}
                 />
-                <p className="text-xs text-gray-500 mt-2">Example: 0.1 means 1 coin per ₹10 spent.</p>
+                <p style={{ margin: '8px 0 0 0', fontSize: '0.75rem', color: '#6B7280' }}>Example: 0.1 means 1 coin per ₹10 spent.</p>
               </div>
 
-              <div className="p-4 bg-gray-50 border border-gray-100 rounded-xl">
-                <label className="block text-sm font-bold text-gray-700 mb-1">Burn Rate (₹ / 1 Coin)</label>
+              <div style={{ padding: '16px', backgroundColor: '#F9FAFB', border: '1px solid #F3F4F6', borderRadius: '12px' }}>
+                <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 700, color: '#374151', marginBottom: '8px' }}>Burn Rate (₹ / 1 Coin)</label>
                 <input 
                   type="number" step="0.01" name="burnRate" value={configForm.burnRate} onChange={handleConfigChange}
-                  className="w-full px-3 py-2 border border-gray-300 rounded focus:ring-yellow-500"
+                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #D1D5DB', borderRadius: '6px', fontSize: '0.875rem', boxSizing: 'border-box' }}
                 />
-                <p className="text-xs text-gray-500 mt-2">Example: 0.50 means 1 coin covers ₹0.50 of the bill.</p>
+                <p style={{ margin: '8px 0 0 0', fontSize: '0.75rem', color: '#6B7280' }}>Example: 0.50 means 1 coin covers ₹0.50 of the bill.</p>
               </div>
 
-              <div className="p-4 bg-gray-50 border border-gray-100 rounded-xl">
-                <label className="block text-sm font-bold text-gray-700 mb-1">Max Redemption Cap (%)</label>
+              <div style={{ padding: '16px', backgroundColor: '#F9FAFB', border: '1px solid #F3F4F6', borderRadius: '12px' }}>
+                <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 700, color: '#374151', marginBottom: '8px' }}>Max Redemption Cap (%)</label>
                 <input 
                   type="number" step="1" name="maxRedemptionCap" value={configForm.maxRedemptionCap} onChange={handleConfigChange}
-                  className="w-full px-3 py-2 border border-gray-300 rounded focus:ring-yellow-500"
+                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #D1D5DB', borderRadius: '6px', fontSize: '0.875rem', boxSizing: 'border-box' }}
                 />
-                <p className="text-xs text-gray-500 mt-2">Max % of cart total that can be paid with coins.</p>
+                <p style={{ margin: '8px 0 0 0', fontSize: '0.75rem', color: '#6B7280' }}>Max % of cart total that can be paid with coins.</p>
               </div>
 
-              <button type="submit" className="w-full bg-[#1A1208] text-white py-3 rounded-xl font-bold shadow-md hover:bg-black transition-colors">
+              <button type="submit" style={{ width: '100%', padding: '12px', backgroundColor: '#111827', color: '#FFF', borderRadius: '8px', border: 'none', fontWeight: 600, fontSize: '0.9375rem', cursor: 'pointer' }}>
                 Save Configuration
               </button>
             </form>
@@ -156,47 +204,52 @@ const AdminCoinsPage = () => {
         </div>
 
         {/* Transaction Log */}
-        <div className="xl:col-span-2">
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden h-full flex flex-col">
-            <div className="p-5 border-b border-gray-100 bg-gray-50">
-              <h3 className="font-extrabold text-gray-900 flex items-center gap-2">
+        <div style={{ flex: '2 1 500px' }}>
+          <div style={{ backgroundColor: '#FFFFFF', borderRadius: '16px', border: '1px solid #E5E7EB', boxShadow: '0 1px 2px rgba(0,0,0,0.02)', display: 'flex', flexDirection: 'column', height: '100%' }}>
+            <div style={{ padding: '20px', borderBottom: '1px solid #F3F4F6', backgroundColor: '#F9FAFB', borderTopLeftRadius: '16px', borderTopRightRadius: '16px' }}>
+              <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#111827', margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span>📜</span> Recent Transactions Ledger
               </h3>
             </div>
-            <div className="overflow-x-auto flex-1">
-              <table className="w-full text-left border-collapse">
+            <div style={{ overflowX: 'auto', flex: 1 }}>
+              <table style={{ width: '100%', minWidth: '600px', borderCollapse: 'collapse', textAlign: 'left' }}>
                 <thead>
-                  <tr className="bg-white text-gray-400 text-[10px] uppercase tracking-widest font-bold border-b border-gray-100">
-                    <th className="px-5 py-3">Date</th>
-                    <th className="px-5 py-3">Customer</th>
-                    <th className="px-5 py-3">Type</th>
-                    <th className="px-5 py-3">Amount</th>
-                    <th className="px-5 py-3">Description</th>
+                  <tr style={{ borderBottom: '1px solid #F3F4F6' }}>
+                    <th style={{ padding: '12px 20px', fontSize: '0.6875rem', fontWeight: 700, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Date</th>
+                    <th style={{ padding: '12px 20px', fontSize: '0.6875rem', fontWeight: 700, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Customer</th>
+                    <th style={{ padding: '12px 20px', fontSize: '0.6875rem', fontWeight: 700, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Type</th>
+                    <th style={{ padding: '12px 20px', fontSize: '0.6875rem', fontWeight: 700, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Amount</th>
+                    <th style={{ padding: '12px 20px', fontSize: '0.6875rem', fontWeight: 700, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Description</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-50 text-sm">
+                <tbody>
                   {transactions.length === 0 ? (
-                    <tr><td colSpan="5" className="px-6 py-8 text-center text-gray-500">No transactions recorded yet.</td></tr>
+                    <tr><td colSpan="5" style={{ padding: '48px 24px', textAlign: 'center', color: '#9CA3AF', fontSize: '0.875rem' }}>No transactions recorded yet.</td></tr>
                   ) : (
-                    transactions.map(tx => (
-                      <tr key={tx._id} className="hover:bg-gray-50">
-                        <td className="px-5 py-3 text-xs text-gray-500 whitespace-nowrap">{new Date(tx.timestamp).toLocaleString()}</td>
-                        <td className="px-5 py-3 font-bold text-gray-700">{tx.userId?.name || 'Unknown'}</td>
-                        <td className="px-5 py-3">
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                            tx.type === 'earned' ? 'bg-green-100 text-green-700' :
-                            tx.type === 'bonus' ? 'bg-yellow-100 text-yellow-700' :
-                            tx.type === 'redeemed' ? 'bg-blue-100 text-blue-700' : 'bg-red-100 text-red-700'
-                          }`}>
+                    transactions.map(tx => {
+                      const dt = tx.timestamp?.toDate ? tx.timestamp.toDate() : new Date(tx.timestamp || Date.now());
+                      
+                      let badgeColor = '#F3F4F6'; let badgeText = '#4B5563';
+                      if (tx.type === 'earned') { badgeColor = '#D1FAE5'; badgeText = '#065F46'; }
+                      else if (tx.type === 'bonus') { badgeColor = '#FEF3C7'; badgeText = '#92400E'; }
+                      else if (tx.type === 'redeemed') { badgeColor = '#DBEAFE'; badgeText = '#1E40AF'; }
+                      else { badgeColor = '#FEE2E2'; badgeText = '#991B1B'; }
+
+                      return (
+                      <tr key={tx._id} style={{ borderBottom: '1px solid #F9FAFB' }}>
+                        <td style={{ padding: '12px 20px', fontSize: '0.75rem', color: '#6B7280', whiteSpace: 'nowrap' }}>{dt.toLocaleString()}</td>
+                        <td style={{ padding: '12px 20px', fontSize: '0.875rem', fontWeight: 600, color: '#374151' }}>{tx.userId?.name || 'Unknown'}</td>
+                        <td style={{ padding: '12px 20px' }}>
+                          <span style={{ backgroundColor: badgeColor, color: badgeText, padding: '2px 8px', borderRadius: '4px', fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase' }}>
                             {tx.type}
                           </span>
                         </td>
-                        <td className={`px-5 py-3 font-extrabold ${['earned', 'bonus'].includes(tx.type) ? 'text-green-600' : 'text-red-500'}`}>
+                        <td style={{ padding: '12px 20px', fontSize: '0.9375rem', fontWeight: 800, color: ['earned', 'bonus'].includes(tx.type) ? '#059669' : '#DC2626' }}>
                           {['earned', 'bonus'].includes(tx.type) ? '+' : '-'}{tx.amount}
                         </td>
-                        <td className="px-5 py-3 text-gray-600 text-xs">{tx.description}</td>
+                        <td style={{ padding: '12px 20px', fontSize: '0.75rem', color: '#4B5563' }}>{tx.description}</td>
                       </tr>
-                    ))
+                    )})
                   )}
                 </tbody>
               </table>

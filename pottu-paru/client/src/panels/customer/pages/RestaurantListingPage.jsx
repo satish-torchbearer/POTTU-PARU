@@ -2,7 +2,11 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import RestaurantCard from '../../../components/shared/RestaurantCard';
 import SkeletonCard from '../../../components/shared/SkeletonCard';
+import FoodItemCard from '../../../components/customer/FoodItemCard';
+import FoodSectionCarousel from '../../../components/customer/FoodSectionCarousel';
 import useRestaurants from '../../../hooks/useRestaurants';
+import useUserPreferences from '../../../hooks/useUserPreferences';
+import ErrorState from '../../../components/shared/ErrorState';
 
 const CUISINES = ['South Indian', 'North Indian', 'Chinese', 'Biryani', 'Pizza', 'Healthy', 'Desserts'];
 
@@ -25,6 +29,7 @@ const RestaurantListingPage = () => {
 
   const {
     restaurants,
+    menuItems,
     loading,
     error,
     hasMore,
@@ -32,6 +37,8 @@ const RestaurantListingPage = () => {
     fetchRestaurants,
     loadMore
   } = useRestaurants();
+
+  const { toggleFavorite, isFavorite } = useUserPreferences();
 
   // Sync URL to Filters (Handling browser back/forward)
   useEffect(() => {
@@ -101,236 +108,519 @@ const RestaurantListingPage = () => {
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    // The input value is already synced to filters state via onChange, 
-    // but we can ensure URL is updated if they press enter
     updateUrlParams({ ...filters });
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col md:flex-row gap-8 w-full">
-      
+    <div style={{
+      maxWidth: '1200px',
+      margin: '0 auto',
+      padding: '24px',
+      width: '100%',
+      boxSizing: 'border-box',
+    }}>
       {/* Mobile Filter Toggle */}
-      <div className="md:hidden flex justify-between items-center mb-4">
-        <h1 className="text-xl font-bold text-gray-900">Restaurants</h1>
-        <button 
+      <div className="md:hidden" style={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: '16px',
+      }}>
+        <h1 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#1A1208' }}>Restaurants</h1>
+        <button
           onClick={() => setIsMobileFiltersOpen(true)}
-          className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 rounded-lg shadow-sm text-sm font-medium text-gray-700"
+          style={{
+            padding: '8px 16px',
+            backgroundColor: 'white',
+            border: '1.5px solid #EDE8E0',
+            borderRadius: '10px',
+            fontSize: '0.875rem',
+            fontWeight: 500,
+            color: '#5C5249',
+            cursor: 'pointer',
+            fontFamily: 'inherit',
+          }}
         >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12v2m0 4v2m0-6h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-          Filters
+          ⚙️ Filters
         </button>
       </div>
 
-      {/* LEFT SIDEBAR - Filters Panel */}
-      <aside className={`
-        ${isMobileFiltersOpen ? 'fixed inset-0 z-50 bg-white overflow-y-auto p-4' : 'hidden'} 
-        md:block md:w-64 flex-shrink-0 md:sticky md:top-24 md:self-start md:h-[calc(100vh-8rem)] md:overflow-y-auto pr-2
-      `}>
-        {/* Mobile close button */}
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: window.innerWidth >= 768 ? '240px 1fr' : '1fr',
+        gap: '24px',
+        alignItems: 'start',
+      }}>
+
+        {/* LEFT SIDEBAR - Filters Panel */}
+        {/* Mobile overlay */}
         {isMobileFiltersOpen && (
-          <div className="flex justify-between items-center mb-6 border-b pb-4">
-            <h2 className="text-xl font-bold">Filters</h2>
-            <button onClick={() => setIsMobileFiltersOpen(false)} className="p-2 text-gray-500 hover:text-gray-900 bg-gray-100 rounded-full">
-               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-            </button>
-          </div>
+          <div
+            style={{
+              position: 'fixed',
+              inset: 0,
+              backgroundColor: 'rgba(0,0,0,0.4)',
+              zIndex: 50,
+            }}
+            onClick={() => setIsMobileFiltersOpen(false)}
+          />
         )}
 
-        <div className="flex justify-between items-center mb-6 hidden md:flex">
-          <h2 className="text-lg font-bold text-gray-900">Filters</h2>
-          <button onClick={clearFilters} className="text-sm text-brand-primary hover:text-brand-dark font-medium">
-            Clear All
-          </button>
-        </div>
-
-        {/* Open Now Toggle */}
-        <div className="mb-8">
-          <label className="flex items-center cursor-pointer">
-            <div className="relative">
-              <input 
-                type="checkbox" 
-                className="sr-only" 
-                checked={filters.isOpen}
-                onChange={(e) => handleFilterChange('isOpen', e.target.checked)}
-              />
-              <div className={`block w-10 h-6 rounded-full transition-colors ${filters.isOpen ? 'bg-brand-primary' : 'bg-gray-300'}`}></div>
-              <div className={`dot absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform ${filters.isOpen ? 'transform translate-x-4' : ''}`}></div>
+        <aside style={{
+          ...(isMobileFiltersOpen ? {
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            bottom: 0,
+            width: '300px',
+            zIndex: 51,
+            overflow: 'auto',
+            padding: '24px',
+            borderRadius: 0,
+          } : {
+            position: 'sticky',
+            top: '130px',
+            display: window.innerWidth >= 768 ? 'block' : 'none',
+            padding: '20px',
+            borderRadius: '16px',
+          }),
+          backgroundColor: 'white',
+          border: isMobileFiltersOpen ? 'none' : '1px solid #EDE8E0',
+        }}>
+          {/* Mobile close button */}
+          {isMobileFiltersOpen && (
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: '24px',
+              paddingBottom: '16px',
+              borderBottom: '1px solid #EDE8E0',
+            }}>
+              <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#1A1208' }}>Filters</h2>
+              <button
+                onClick={() => setIsMobileFiltersOpen(false)}
+                style={{
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '50%',
+                  backgroundColor: '#F8F5F0',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontSize: '1rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >✕</button>
             </div>
-            <div className="ml-3 text-gray-700 font-medium">Open Now</div>
-          </label>
-        </div>
+          )}
 
-        {/* Rating Slider */}
-        <div className="mb-8">
-          <h3 className="font-semibold text-gray-900 mb-3 flex justify-between">
-            <span>Minimum Rating</span>
-            <span className="text-brand-primary">{filters.rating > 0 ? `${filters.rating} ★` : 'Any'}</span>
-          </h3>
-          <input 
-            type="range" 
-            min="0" max="5" step="0.5" 
-            value={filters.rating}
-            onChange={(e) => handleFilterChange('rating', parseFloat(e.target.value))}
-            className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-brand-primary"
-          />
-          <div className="flex justify-between text-xs text-gray-500 mt-2">
-            <span>Any</span>
-            <span>5.0</span>
+          {/* Desktop filters header */}
+          {!isMobileFiltersOpen && (
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: '20px',
+            }}>
+              <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#1A1208' }}>Filters</h3>
+              <button
+                onClick={clearFilters}
+                style={{
+                  fontSize: '0.8rem',
+                  color: '#E8640C',
+                  fontWeight: 500,
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                }}
+              >Clear All</button>
+            </div>
+          )}
+
+          {/* Open Now Toggle */}
+          <div style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: '20px',
+            paddingBottom: '20px',
+            borderBottom: '1px solid #F0EDE8',
+          }}>
+            <span style={{ fontSize: '0.875rem', fontWeight: 500, color: '#1A1208' }}>Open Now</span>
+            <div
+              onClick={() => handleFilterChange('isOpen', !filters.isOpen)}
+              style={{
+                width: '44px',
+                height: '24px',
+                borderRadius: '12px',
+                backgroundColor: filters.isOpen ? '#E8640C' : '#EDE8E0',
+                cursor: 'pointer',
+                position: 'relative',
+                transition: 'background 0.2s',
+              }}
+            >
+              <div style={{
+                position: 'absolute',
+                top: '3px',
+                left: filters.isOpen ? '23px' : '3px',
+                width: '18px',
+                height: '18px',
+                borderRadius: '50%',
+                backgroundColor: 'white',
+                transition: 'left 0.2s',
+                boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+              }} />
+            </div>
           </div>
-        </div>
 
-        {/* Cuisines */}
-        <div className="mb-8">
-          <h3 className="font-semibold text-gray-900 mb-3">Cuisines</h3>
-          <div className="space-y-2">
-            <label className="flex items-center cursor-pointer">
-              <input 
-                type="radio" 
+          {/* Rating */}
+          <div style={{ marginBottom: '20px', paddingBottom: '20px', borderBottom: '1px solid #F0EDE8' }}>
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: '8px',
+            }}>
+              <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#9C9189', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                Min Rating
+              </span>
+              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#E8640C' }}>
+                {filters.rating > 0 ? `${filters.rating} ★` : 'Any'}
+              </span>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="5"
+              step="0.5"
+              value={filters.rating}
+              onChange={(e) => handleFilterChange('rating', parseFloat(e.target.value))}
+              style={{
+                width: '100%',
+                accentColor: '#E8640C',
+                cursor: 'pointer',
+              }}
+            />
+          </div>
+
+          {/* Cuisine filter */}
+          <div style={{ marginBottom: '20px', paddingBottom: '20px', borderBottom: '1px solid #F0EDE8' }}>
+            <p style={{
+              fontSize: '0.75rem',
+              fontWeight: 600,
+              color: '#9C9189',
+              textTransform: 'uppercase',
+              letterSpacing: '0.08em',
+              marginBottom: '10px',
+            }}>Cuisine</p>
+            <label style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '6px 0',
+              cursor: 'pointer',
+              fontSize: '0.875rem',
+              color: filters.cuisine === 'All' ? '#E8640C' : '#5C5249',
+              fontWeight: filters.cuisine === 'All' ? 600 : 400,
+            }}>
+              <input
+                type="radio"
                 name="cuisine"
                 checked={filters.cuisine === 'All'}
                 onChange={() => handleFilterChange('cuisine', 'All')}
-                className="w-4 h-4 text-brand-primary border-gray-300 focus:ring-brand-primary"
+                style={{ accentColor: '#E8640C' }}
               />
-              <span className="ml-2 text-gray-700">All Cuisines</span>
+              All Cuisines
             </label>
             {CUISINES.map(c => (
-              <label key={c} className="flex items-center cursor-pointer">
-                <input 
-                  type="radio" 
+              <label key={c} style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '6px 0',
+                cursor: 'pointer',
+                fontSize: '0.875rem',
+                color: filters.cuisine === c ? '#E8640C' : '#5C5249',
+                fontWeight: filters.cuisine === c ? 600 : 400,
+              }}>
+                <input
+                  type="radio"
                   name="cuisine"
                   checked={filters.cuisine === c}
                   onChange={() => handleFilterChange('cuisine', c)}
-                  className="w-4 h-4 text-brand-primary border-gray-300 focus:ring-brand-primary"
+                  style={{ accentColor: '#E8640C' }}
                 />
-                <span className="ml-2 text-gray-700">{c}</span>
+                {c}
               </label>
             ))}
           </div>
-        </div>
 
-        {/* Dietary Filters (Placeholder for Menu-level filtering in future) */}
-        <div className="mb-8">
-          <h3 className="font-semibold text-gray-900 mb-3">Dietary</h3>
-          <div className="space-y-2">
-            {['Veg Only', 'Jain', 'Vegan'].map(tag => (
-              <label key={tag} className="flex items-center cursor-pointer">
-                <input 
-                  type="checkbox" 
-                  checked={filters.dietary.includes(tag)}
-                  onChange={() => handleDietaryToggle(tag)}
-                  className="w-4 h-4 text-brand-primary border-gray-300 rounded focus:ring-brand-primary"
+          {/* Dietary filter */}
+          <div>
+            <p style={{
+              fontSize: '0.75rem',
+              fontWeight: 600,
+              color: '#9C9189',
+              textTransform: 'uppercase',
+              letterSpacing: '0.08em',
+              marginBottom: '10px',
+            }}>Dietary</p>
+            {['Veg Only', 'Jain', 'Vegan'].map(d => (
+              <label key={d} style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '6px 0',
+                cursor: 'pointer',
+                fontSize: '0.875rem',
+                color: '#5C5249',
+              }}>
+                <input
+                  type="checkbox"
+                  checked={filters.dietary.includes(d)}
+                  onChange={() => handleDietaryToggle(d)}
+                  style={{ accentColor: '#E8640C' }}
                 />
-                <span className="ml-2 text-gray-700">{tag}</span>
+                {d}
               </label>
             ))}
           </div>
-        </div>
 
-        {/* Mobile View Results Button */}
-        {isMobileFiltersOpen && (
-          <div className="mt-8 pt-4 border-t border-gray-200 pb-8">
-             <button 
-               onClick={() => setIsMobileFiltersOpen(false)}
-               className="w-full bg-brand-primary text-white py-3 rounded-lg font-bold"
-             >
-               Show Results
-             </button>
-             <button 
-               onClick={clearFilters}
-               className="w-full mt-3 bg-gray-100 text-gray-700 py-3 rounded-lg font-bold"
-             >
-               Clear Filters
-             </button>
-          </div>
-        )}
-      </aside>
-
-      {/* RIGHT SIDE - Results */}
-      <div className="flex-grow flex flex-col min-w-0">
-        
-        {/* TOP BAR - Search & Sort */}
-        <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 mb-6 flex flex-col sm:flex-row justify-between items-center gap-4">
-          <form onSubmit={handleSearchSubmit} className="relative w-full sm:w-96">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+          {/* Mobile buttons */}
+          {isMobileFiltersOpen && (
+            <div style={{ marginTop: '24px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <button
+                onClick={() => setIsMobileFiltersOpen(false)}
+                style={{
+                  width: '100%',
+                  padding: '12px',
+                  backgroundColor: '#E8640C',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '12px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                }}
+              >Show Results</button>
+              <button
+                onClick={() => { clearFilters(); setIsMobileFiltersOpen(false); }}
+                style={{
+                  width: '100%',
+                  padding: '12px',
+                  backgroundColor: '#F8F5F0',
+                  color: '#5C5249',
+                  border: 'none',
+                  borderRadius: '12px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                }}
+              >Clear Filters</button>
             </div>
-            <input 
-              type="text" 
-              placeholder="Search restaurants..." 
-              value={filters.search}
-              onChange={(e) => setFilters(prev => ({...prev, search: e.target.value}))} // Update local state immediately for input typing
-              onBlur={() => handleFilterChange('search', filters.search)} // Commit to URL on blur
-              className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-brand-primary focus:border-brand-primary sm:text-sm"
-            />
-          </form>
+          )}
+        </aside>
 
-          <div className="flex items-center gap-3 w-full sm:w-auto">
-            <label className="text-sm text-gray-500 whitespace-nowrap hidden sm:block">Sort by:</label>
-            <select 
-              value={filters.sortBy}
-              onChange={(e) => handleFilterChange('sortBy', e.target.value)}
-              className="block w-full sm:w-auto pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-brand-primary focus:border-brand-primary sm:text-sm rounded-lg"
-            >
-              <option value="relevance">Relevance</option>
-              <option value="rating">Top Rated</option>
-              <option value="deliveryTime">Fastest Delivery</option>
-              <option value="newest">Newest</option>
-            </select>
-          </div>
-        </div>
+        {/* RIGHT SIDE - Results */}
+        <div>
+          {/* Search + Sort bar */}
+          <div style={{
+            backgroundColor: 'white',
+            padding: '14px 16px',
+            borderRadius: '14px',
+            border: '1px solid #EDE8E0',
+            marginBottom: '20px',
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '12px',
+          }}>
+            <form onSubmit={handleSearchSubmit} style={{ flex: '1 1 280px', position: 'relative' }}>
+              <span style={{
+                position: 'absolute',
+                left: '12px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                color: '#9C9189',
+                fontSize: '1rem',
+              }}>🔍</span>
+              <input
+                type="text"
+                placeholder="Search restaurants..."
+                value={filters.search}
+                onChange={(e) => setFilters(prev => ({ ...prev, search: e.target.value }))}
+                onBlur={() => handleFilterChange('search', filters.search)}
+                style={{
+                  width: '100%',
+                  padding: '10px 12px 10px 38px',
+                  border: '1.5px solid #EDE8E0',
+                  borderRadius: '10px',
+                  fontSize: '0.875rem',
+                  outline: 'none',
+                  fontFamily: 'inherit',
+                  boxSizing: 'border-box',
+                }}
+              />
+            </form>
 
-        {/* Results Header */}
-        <div className="mb-4">
-           {!loading && (
-             <p className="text-gray-600 font-medium">
-               Showing {restaurants.length} of {totalCount} restaurants
-             </p>
-           )}
-        </div>
-
-        {/* Error State */}
-        {error && (
-          <div className="bg-red-50 text-red-600 p-6 rounded-lg text-center font-medium border border-red-100 my-8">
-            {error}
-          </div>
-        )}
-
-        {/* GRID */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {loading && restaurants.length === 0 ? (
-            Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={i} />)
-          ) : restaurants.length > 0 ? (
-            restaurants.map(restaurant => (
-              <RestaurantCard key={restaurant._id} restaurant={restaurant} />
-            ))
-          ) : !loading ? (
-            <div className="col-span-full py-20 flex flex-col items-center justify-center bg-white rounded-xl border border-gray-100 border-dashed">
-              <div className="text-4xl mb-4">🍽️</div>
-              <h3 className="text-lg font-bold text-gray-900 mb-2">No restaurants found</h3>
-              <p className="text-gray-500 text-center max-w-md">Try adjusting your filters or search term to find what you're looking for.</p>
-              <button 
-                onClick={clearFilters}
-                className="mt-6 px-4 py-2 bg-brand-primary text-white rounded-lg font-medium hover:bg-brand-dark"
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '0.8rem', color: '#9C9189', whiteSpace: 'nowrap' }}>Sort:</span>
+              <select
+                value={filters.sortBy}
+                onChange={(e) => handleFilterChange('sortBy', e.target.value)}
+                style={{
+                  padding: '8px 14px',
+                  border: '1.5px solid #EDE8E0',
+                  borderRadius: '10px',
+                  fontSize: '0.875rem',
+                  color: '#1A1208',
+                  backgroundColor: 'white',
+                  outline: 'none',
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                }}
               >
-                Clear Filters
+                <option value="relevance">Relevance</option>
+                <option value="rating">Top Rated</option>
+                <option value="deliveryTime">Fastest</option>
+                <option value="newest">Newest</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Food Results (Only show when searching) */}
+          {filters.search && menuItems.length > 0 && !loading && (
+            <div style={{ marginBottom: '36px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+                <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#1A1208', margin: 0 }}>
+                  Dishes matching "{filters.search}"
+                </h3>
+              </div>
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))',
+                gap: '16px',
+              }}>
+                {menuItems.map(item => (
+                  <FoodItemCard
+                    key={item.id}
+                    item={item}
+                    onFavoriteToggle={toggleFavorite}
+                    isFavorite={isFavorite(item.id)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Restaurants Results */}
+          {!loading && (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#1A1208', margin: 0 }}>
+                {filters.search ? 'Restaurants' : 'All Restaurants'}
+              </h3>
+              <p style={{
+                fontSize: '0.875rem',
+                color: '#9C9189',
+                fontWeight: 500,
+                margin: 0
+              }}>
+                Showing {restaurants.length} of {totalCount} restaurants
+              </p>
+            </div>
+          )}
+
+          {/* Error */}
+          {error && (
+            <ErrorState
+              title="Unable to load restaurants"
+              message={error}
+              onRetry={() => fetchRestaurants(filters)}
+            />
+          )}
+
+          {/* Grid */}
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+            gap: '16px',
+          }}>
+            {loading && restaurants.length === 0 ? (
+              Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={i} />)
+            ) : restaurants.length > 0 ? (
+              restaurants.map(restaurant => (
+                <RestaurantCard key={restaurant._id} restaurant={restaurant} />
+              ))
+            ) : !loading ? (
+              <div style={{
+                gridColumn: '1 / -1',
+                padding: '80px 16px',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: 'white',
+                borderRadius: '16px',
+                border: '1px dashed #EDE8E0',
+              }}>
+                <div style={{ fontSize: '3rem', marginBottom: 16 }}>🍽️</div>
+                <h3 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#1A1208', marginBottom: 8 }}>
+                  No restaurants found
+                </h3>
+                <p style={{ color: '#9C9189', textAlign: 'center', maxWidth: 360, marginBottom: 20, fontSize: '0.875rem' }}>
+                  Try adjusting your filters or search term.
+                </p>
+                <button
+                  onClick={clearFilters}
+                  style={{
+                    padding: '10px 20px',
+                    backgroundColor: '#E8640C',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '10px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    fontFamily: 'inherit',
+                  }}
+                >Clear Filters</button>
+              </div>
+            ) : null}
+          </div>
+
+          {/* Load More */}
+          {hasMore && (
+            <div style={{
+              marginTop: '40px',
+              display: 'flex',
+              justifyContent: 'center',
+              paddingBottom: '40px',
+            }}>
+              <button
+                onClick={() => loadMore(filters)}
+                disabled={loading}
+                style={{
+                  padding: '12px 32px',
+                  backgroundColor: 'white',
+                  border: '1.5px solid #EDE8E0',
+                  color: '#1A1208',
+                  fontWeight: 600,
+                  borderRadius: '12px',
+                  cursor: loading ? 'not-allowed' : 'pointer',
+                  fontFamily: 'inherit',
+                  fontSize: '0.875rem',
+                  opacity: loading ? 0.5 : 1,
+                  transition: 'all 0.15s',
+                }}
+              >
+                {loading ? 'Loading...' : 'Load More'}
               </button>
             </div>
-          ) : null}
+          )}
         </div>
-
-        {/* Load More Pagination */}
-        {hasMore && (
-          <div className="mt-10 flex justify-center pb-10">
-            <button
-              onClick={() => loadMore(filters)}
-              disabled={loading}
-              className="px-8 py-3 bg-white border border-gray-300 text-gray-700 font-medium rounded-lg shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-brand-primary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              {loading ? 'Loading...' : 'Load More'}
-            </button>
-          </div>
-        )}
-
       </div>
     </div>
   );
