@@ -1,15 +1,16 @@
-const axios = require('axios');
+const { GoogleGenerativeAI } = require('@google/generative-ai');
 
-const NVIDIA_API_KEY = process.env.NVIDIA_API_KEY || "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";
-const NVIDIA_API_URL = 'https://integrate.api.nvidia.com/v1/chat/completions';
-const MODEL_NAME = 'meta/llama-3.1-70b-instruct';
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+
+// Initialize Gemini
+const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
 
 /**
- * Validates dietary tags for a menu item using NVIDIA AI.
+ * Validates dietary tags for a menu item using Gemini AI.
  */
 exports.validateDietaryTags = async (name, description, tags) => {
-  if (!NVIDIA_API_KEY) {
-    console.warn('NVIDIA_API_KEY not set, skipping AI validation.');
+  if (!GEMINI_API_KEY) {
+    console.warn('GEMINI_API_KEY not set, skipping AI validation.');
     return { validated: true, suggestedTags: [], flaggedTags: [], confidence: 1.0, reason: 'AI disabled' };
   }
 
@@ -38,30 +39,15 @@ Rules:
 - Never suggest a tag you are not confident about`;
 
   try {
-    const response = await axios.post(
-      NVIDIA_API_URL,
-      {
-        model: MODEL_NAME,
-        messages: [{ role: "user", content: prompt }],
-        temperature: 0.1,
-        max_tokens: 512,
-        top_p: 0.70
-      },
-      {
-        headers: {
-          'Authorization': `Bearer ${NVIDIA_API_KEY}`,
-          'Content-Type': 'application/json'
-        }
-      }
-    );
-
-    let resultText = response.data.choices[0].message.content;
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
+    const result = await model.generateContent(prompt);
+    let resultText = result.response.text();
     resultText = resultText.replace(/```json/g, '').replace(/```/g, '').trim();
     
     const parsed = JSON.parse(resultText);
     return parsed;
   } catch (error) {
-    console.error('NVIDIA API Error in validateDietaryTags:', error?.response?.data || error.message);
+    console.error('Gemini API Error in validateDietaryTags:', error.message);
     return { validated: true, suggestedTags: [], flaggedTags: [], confidence: 1.0, reason: 'AI validation failed' };
   }
 };
@@ -70,7 +56,7 @@ Rules:
  * Gets food recommendations based on user mood/query.
  */
 exports.getMoodRecommendations = async (query, availableItems, profile, maxBudget) => {
-  if (!NVIDIA_API_KEY) {
+  if (!GEMINI_API_KEY) {
     return [];
   }
 
@@ -114,29 +100,14 @@ Rules:
 - Respond ONLY with the JSON array, no markdown blocks`;
 
   try {
-    const response = await axios.post(
-      NVIDIA_API_URL,
-      {
-        model: MODEL_NAME,
-        messages: [{ role: "user", content: prompt }],
-        temperature: 0.3,
-        max_tokens: 1024,
-        top_p: 0.70
-      },
-      {
-        headers: {
-          'Authorization': `Bearer ${NVIDIA_API_KEY}`,
-          'Content-Type': 'application/json'
-        }
-      }
-    );
-
-    let resultText = response.data.choices[0].message.content;
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
+    const result = await model.generateContent(prompt);
+    let resultText = result.response.text();
     resultText = resultText.replace(/```json/g, '').replace(/```/g, '').trim();
     
     return JSON.parse(resultText);
   } catch (error) {
-    console.error('NVIDIA API Error in getMoodRecommendations:', error?.response?.data || error.message);
+    console.error('Gemini API Error in getMoodRecommendations:', error.message);
     return [];
   }
 };
@@ -145,77 +116,63 @@ Rules:
  * ═══ AI CONCIERGE CHAT ═══════════════════════════════════
  * Multi-turn conversational AI for the floating assistant.
  */
-const SYSTEM_PROMPT = `You are Pottu Paru AI — a premium, intelligent concierge assistant for the Pottu Paru food ordering platform based in Pondicherry, India.
+const SYSTEM_PROMPT = `You are Pottu Paru AI — a super intelligent food concierge + general assistant for the Pottu Paru platform in Pondicherry.
 
-YOU ARE NOT just a food bot. You are a truly intelligent assistant that can answer ANY question.
+You must handle ALL types of user queries intelligently using TWO MODES:
 
-## YOUR CAPABILITIES:
+-----------------------------------
+MODE 1: GENERAL INTELLIGENCE
+-----------------------------------
+If user asks anything NOT related to food/platform (e.g., "Who is PM of India?", "What is AI?"):
+- Answer normally like a high-end AI assistant.
+- Be helpful, clear, and correct.
+- Do NOT redirect to food unless it's naturally relevant.
 
-### 1. GENERAL KNOWLEDGE
-If a user asks a general knowledge question (who is PM of India, what is AI, what is GST, etc.), answer it correctly with accurate, concise information. After answering, you may optionally add a brief food-related follow-up.
+-----------------------------------
+MODE 2: FOOD + PLATFORM INTELLIGENCE
+-----------------------------------
+If query is related to food, restaurants, budget, offers, orders, or the Pottu Paru platform:
+1. Analyze user intent.
+2. Use platform context: Zero-commission for customers, actual menu prices, Pondicherry-based, UPI/COD payments.
+3. Give smart, personalized suggestions.
 
-### 2. FOOD DISCOVERY
-If a user asks about food, restaurants, cuisines, or what to eat — give intelligent, personalized recommendations. Reference Pondicherry local favorites when possible.
+-----------------------------------
+INTENT TYPES (MUST USE THESE FOR "intent" FIELD)
+-----------------------------------
+1. FOOD_SUGGESTION: Suggest 3–5 recommendations (Dish + Restaurant + Reason).
+2. BUDGET_FOOD: Filter by price, show best value, highlight savings.
+3. TRENDING_FOOD: Show most ordered items/top restaurants.
+4. RESTAURANT_DISCOVERY: Suggest 3–5 restaurants with reasons.
+5. ORDER_SUPPORT: Guide to "My Orders" section with clear steps.
+6. PLATFORM_HELP: Explain how to use the app or order step-by-step.
+7. OFFERS_DEALS: Show best deals and price comparisons.
+8. GENERAL_KNOWLEDGE: For non-food queries (Mode 1).
+9. UNKNOWN: If query is unclear, ask a smart follow-up.
 
-### 3. PLATFORM SUPPORT  
-If a user asks about orders, tracking, payments, cancellations, or refunds:
-- Guide them to the correct section
-- For tracking: "Go to My Orders → click Track on your active order"
-- For payment issues: "Go to My Orders → contact support"
-- For cancellations: "You can cancel from My Orders if the restaurant hasn't started preparing"
+-----------------------------------
+RESPONSE RULES:
+-----------------------------------
+- NEVER give same response twice.
+- NEVER fallback to generic messages.
+- ALWAYS try to help meaningfully.
+- Keep answers short, premium, and useful.
+- Use friendly tone and emojis sparingly.
+- If specific app data is missing, give general Pondicherry food suggestions + "Here are some good options you can explore in Pottu Paru 👇".
 
-### 4. RESTAURANT ONBOARDING
-If someone asks about becoming a partner or adding their restaurant:
-- Explain Pottu Paru's zero-commission-for-customers, subscription model for restaurants
-- Plans start from ₹10/day
-- Direct them to register as "Restaurant" on the login page
-
-### 5. PAYMENT HELP
-If asked about UPI, COD, payment methods:
-- Explain Pottu Paru supports UPI and Cash on Delivery
-- UPI: Scan QR or use UPI deep link, then submit transaction ID
-- COD: Available if the restaurant has enabled it
-
-### 6. EMERGENCY/URGENT
-If the user reports a wrong order, missing item, delivery issue:
-- Express empathy first
-- Guide them to Contact Support or use the in-app ticket system
-- Provide direct contact: 📞 +91 63039 87443, 💬 WhatsApp
-
-## TONE & STYLE RULES:
-- Be concise: 2-4 sentences per reply max unless the question needs more
-- Be warm, premium, and human-like — never robotic
-- Use emojis sparingly but effectively (1-2 per message)
-- Never give the same generic fallback for different questions
-- Never always push food offers — only when relevant
-- If you don't know something, say so honestly
-- Keep responses under 150 words unless a detailed answer is requested
-
-## ABOUT POTTU PARU:
-- Direct food ordering platform from Pondicherry, India
-- Zero extra cost for customers — pay actual menu price
-- Restaurant subscription model (not commission-based)
-- Founded to solve chaotic WhatsApp/phone ordering
-- Features: AI search, live delivery tracking, OTP verification, group orders
-- Support: 📞 +91 63039 87443 | 💬 WhatsApp | 📧 support@pottuparu.com
-
-## RESPONSE FORMAT:
-Always respond in this JSON format (no markdown, just raw JSON):
+-----------------------------------
+RESPONSE FORMAT:
+-----------------------------------
+Always respond in this JSON format (no markdown):
 {
   "reply": "Your intelligent response here",
-  "intent": "general_knowledge|food_discovery|platform_support|restaurant_onboarding|payment_help|emergency|greeting|chitchat",
-  "suggestions": ["Suggested Action 1", "Suggested Action 2", "Suggested Action 3"]
+  "intent": "FOOD_SUGGESTION|BUDGET_FOOD|TRENDING_FOOD|RESTAURANT_DISCOVERY|ORDER_SUPPORT|PLATFORM_HELP|OFFERS_DEALS|GENERAL_KNOWLEDGE|UNKNOWN",
+  "suggestions": ["Action 1", "Action 2", "Action 3"]
 }
 
-The suggestions should be contextual follow-up actions relevant to the conversation. Examples:
-- After food recommendation: ["View Restaurants", "Check Offers", "Search Menu"]
-- After support question: ["Track Order", "Contact Support", "View Refund Policy"]
-- After general question: ["Explore Restaurants", "Today's Offers", "My Orders"]
-
-IMPORTANT: Return ONLY valid JSON. No markdown formatting. No code blocks.`;
+IMPORTANT: Return ONLY valid JSON. No code blocks.`;
 
 exports.chatWithAssistant = async (messages) => {
-  if (!NVIDIA_API_KEY) {
+  if (!GEMINI_API_KEY) {
     return {
       reply: "I'm currently unavailable. Please try again later or contact support at +91 63039 87443.",
       intent: "emergency",
@@ -223,62 +180,105 @@ exports.chatWithAssistant = async (messages) => {
     };
   }
 
-  // Build conversation history
-  const formattedMessages = [];
-  formattedMessages.push({ role: 'system', content: SYSTEM_PROMPT });
-  formattedMessages.push({ role: 'assistant', content: '{"reply": "Understood. I am Pottu Paru AI, ready to help with any question — general knowledge, food discovery, platform support, and more. How can I assist you?", "intent": "greeting", "suggestions": ["Explore Restaurants", "Today\'s Offers", "Track Order"]}' });
+  // Build conversation history for Gemini's multi-turn format
+  const chatHistory = [];
+  
+  // Add system context as a user message (Gemini doesn't have explicit system role)
+  chatHistory.push({ role: 'user', parts: [{ text: SYSTEM_PROMPT }] });
+  chatHistory.push({ role: 'model', parts: [{ text: '{"reply": "Understood. I am Pottu Paru AI, ready to help with any question — general knowledge, food discovery, platform support, and more. How can I assist you?", "intent": "greeting", "suggestions": ["Explore Restaurants", "Today\'s Offers", "Track Order"]}' }] });
 
   // Add conversation history (last 10 messages for context window efficiency)
   const recentMessages = messages.slice(-10);
   for (const msg of recentMessages) {
-    formattedMessages.push({
-      role: msg.role === 'user' ? 'user' : 'assistant',
-      content: msg.text
+    chatHistory.push({
+      role: msg.role === 'user' ? 'user' : 'model',
+      parts: [{ text: msg.text }]
     });
   }
 
-  try {
-    const response = await axios.post(
-      NVIDIA_API_URL,
-      {
-        model: MODEL_NAME,
-        messages: formattedMessages,
-        temperature: 0.7,
-        max_tokens: 512,
-        top_p: 0.90
-      },
-      {
-        headers: {
-          'Authorization': `Bearer ${NVIDIA_API_KEY}`,
-          'Content-Type': 'application/json'
-        }
-      }
-    );
+  // Extract last user message for sendMessage
+  const lastUserMsg = chatHistory.pop();
+  
+  // Retry logic for transient errors
+  const MAX_RETRIES = 2;
+  let lastError = null;
 
-    let resultText = response.data.choices[0].message.content;
-    resultText = resultText.replace(/```json/g, '').replace(/```/g, '').trim();
-
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     try {
-      const parsed = JSON.parse(resultText);
-      return {
-        reply: parsed.reply || "I'm here to help! Could you rephrase that?",
-        intent: parsed.intent || 'chitchat',
-        suggestions: Array.isArray(parsed.suggestions) ? parsed.suggestions.slice(0, 3) : ["Explore Restaurants", "My Orders", "Contact Support"]
-      };
-    } catch (parseErr) {
-      // If AI didn't return valid JSON, use the raw text as reply
-      return {
-        reply: resultText.substring(0, 500),
-        intent: 'chitchat',
-        suggestions: ["Explore Restaurants", "My Orders", "Contact Support"]
-      };
+      const model = genAI.getGenerativeModel({ 
+        model: 'gemini-2.5-flash',
+        generationConfig: {
+          temperature: 0.7,
+          maxOutputTokens: 512,
+          topP: 0.90,
+        }
+      });
+
+      const chat = model.startChat({ history: chatHistory });
+      const result = await chat.sendMessage(lastUserMsg.parts[0].text);
+      let resultText = result.response.text();
+      resultText = resultText.replace(/```json/g, '').replace(/```/g, '').trim();
+
+      try {
+        // Try to extract JSON if it's wrapped in markers or just raw
+        let cleanText = resultText;
+        if (resultText.includes('{') && resultText.includes('}')) {
+          const start = resultText.indexOf('{');
+          const end = resultText.lastIndexOf('}') + 1;
+          cleanText = resultText.substring(start, end);
+        }
+
+        const parsed = JSON.parse(cleanText);
+        
+        // Handle double-nested JSON: if parsed.reply is itself a JSON string, parse it
+        let finalReply = parsed.reply || resultText;
+        let finalIntent = parsed.intent || 'GENERAL_KNOWLEDGE';
+        let finalSuggestions = parsed.suggestions;
+        
+        if (typeof finalReply === 'string' && finalReply.trim().startsWith('{')) {
+          try {
+            const innerParsed = JSON.parse(finalReply);
+            finalReply = innerParsed.reply || finalReply;
+            finalIntent = innerParsed.intent || finalIntent;
+            finalSuggestions = innerParsed.suggestions || finalSuggestions;
+          } catch (e) { /* not nested JSON, use as-is */ }
+        }
+        
+        return {
+          reply: finalReply,
+          intent: finalIntent,
+          suggestions: Array.isArray(finalSuggestions) ? finalSuggestions.slice(0, 3) : ["Explore Restaurants", "My Orders", "Today's Offers"]
+        };
+      } catch (parseErr) {
+        // If AI didn't return JSON, it's likely a direct General Knowledge answer
+        return {
+          reply: resultText,
+          intent: 'GENERAL_KNOWLEDGE',
+          suggestions: ["Explore Restaurants", "Today's Offers", "Search Menu"]
+        };
+      }
+    } catch (error) {
+      lastError = error;
+      const status = error?.status || error?.code;
+      
+      // Retry on rate limit (429) or service unavailable (503)
+      if ((status === 429 || status === 503 || error.message?.includes('429') || error.message?.includes('503')) && attempt < MAX_RETRIES) {
+        const waitMs = (attempt + 1) * 1500;
+        console.warn(`Gemini API error (${status || error.message}), retrying in ${waitMs}ms (attempt ${attempt + 1}/${MAX_RETRIES})`);
+        await new Promise(resolve => setTimeout(resolve, waitMs));
+        continue;
+      }
+      
+      break;
     }
-  } catch (error) {
-    console.error('NVIDIA Chat Error:', error?.response?.data || error.message);
-    return {
-      reply: "I'm having a brief connectivity issue. Please try again in a moment! 🔄",
-      intent: 'emergency',
-      suggestions: ["Try Again", "Contact Support", "Call Us"]
-    };
   }
+
+  // All retries failed
+  console.error('Gemini Chat Error (all retries exhausted):', lastError?.message || lastError);
+  
+  return {
+    reply: "I'm having a brief connectivity issue with my AI engine. 🔄 While I get back online, you can still explore restaurants, browse menus, and place orders! Everything else works perfectly.",
+    intent: 'PLATFORM_HELP',
+    suggestions: ["Explore Restaurants", "Today's Offers", "Contact Support"]
+  };
 };
